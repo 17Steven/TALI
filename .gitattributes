@@ -1,0 +1,10 @@
+* text=auto
+
+*.apk binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.mp4 binary

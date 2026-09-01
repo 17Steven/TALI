@@ -1,0 +1,38 @@
+# Visual Studio / .NET / MAUI build output
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+
+# Local tools and caches
+.tools/
+.idea/
+.vscode/
+
+# Temporary device QA output
+qa/**/*.xml
+# Raw frames came from the user's desktop recording and stay local.
+qa/video-reference/
+
+# Local application databases and backups
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+TALI-backup-*.json
+
+# Signing secrets must never be committed
+*.keystore
+*.jks
+*.pfx
+*.p12
+*.key
+
+# Operating system files
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+

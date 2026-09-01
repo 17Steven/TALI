@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TALI · Gestión de presupuestos, pedidos y finanzas</title>
+  <meta name="description" content="App local TALI para productos, presupuestos, pedidos, finanzas y reportes." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">T</div>
+      <div>
+        <strong>TALI</strong>
+        <span>Crochet Studio</span>
+      </div>
+    </div>
+    <nav id="nav"></nav>
+    <button class="ghost danger" id="resetDemoBtn" title="Restablece los datos de ejemplo">Reiniciar demo</button>
+  </aside>
+
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow" id="today"></p>
+        <h1 id="viewTitle">Inicio</h1>
+      </div>
+      <div class="top-actions">
+        <button class="secondary" id="backupBtn">Exportar backup</button>
+        <label class="secondary file-label">Importar <input id="importFile" type="file" accept="application/json" /></label>
+        <button class="primary" id="quickAddBtn">+ Nuevo</button>
+      </div>
+    </header>
+    <section id="toast" aria-live="polite"></section>
+    <section id="content"></section>
+  </main>
+
+  <dialog id="modal">
+    <form method="dialog" class="modal-card" id="modalForm">
+      <div class="modal-head">
+        <h2 id="modalTitle"></h2>
+        <button class="icon" value="cancel" aria-label="Cerrar">×</button>
+      </div>
+      <div id="modalBody"></div>
+      <div class="modal-actions">
+        <button class="secondary" value="cancel" type="button" id="modalCancel">Cancelar</button>
+        <button class="primary" value="default" id="modalSubmit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./app.js"></script>
+</body>
+</html>
