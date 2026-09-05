@@ -1,0 +1,19 @@
+@using Tali.Web.Models
+@if (Product.Id.StartsWith("demo-") && int.TryParse(Product.Id.AsSpan(5), out var index) && index >= 1 && index <= 8)
+{
+    <div class="reference-photo" style="@($"--photo-x:{(index - 1) % 4};--photo-y:{(index - 1) / 4}")">
+        <img src="images/crochet-collection.png" alt="@($"Referencia de tejido para {Product.Nombre}; imagen del archivo TALI")" loading="@Loading" />
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(Product.FotoUrl))
+{
+    <img class="real-photo" src="@Product.FotoUrl" alt="@Product.Nombre" loading="@Loading" />
+}
+else
+{
+    <div class="photo-unavailable"><span>Fotografía pendiente</span></div>
+}
+@code {
+    [Parameter, EditorRequired] public CatalogProduct Product { get; set; } = new();
+    [Parameter] public string Loading { get; set; } = "lazy";
+}

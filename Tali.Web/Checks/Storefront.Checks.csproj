@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Models/CatalogModels.cs" Link="CatalogModels.cs" />
+    <Compile Include="../Services/ICatalogService.cs" Link="ICatalogService.cs" />
+    <Compile Include="../Services/DemoCatalogService.cs" Link="DemoCatalogService.cs" />
+    <Compile Include="../Services/StorefrontState.cs" Link="StorefrontState.cs" />
+    <Compile Include="../Services/SupabaseCatalogService.cs" Link="SupabaseCatalogService.cs" />
+  </ItemGroup>
+</Project>

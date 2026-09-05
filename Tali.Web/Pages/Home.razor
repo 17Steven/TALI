@@ -1,0 +1,303 @@
+@page "/"
+@using Tali.Web.Models
+@using Tali.Web.Services
+@using Tali.Web.Components
+@implements IAsyncDisposable
+@inject ICatalogService CatalogService
+@inject StorefrontState Cart
+@inject IJSRuntime JS
+
+<PageTitle>TALI | Tejidos que cuentan historias</PageTitle>
+
+<div id="store-content">
+    <a class="skip-link" href="#catalog">Saltar al catálogo</a>
+    <div class="announcement">
+        @if (CatalogService.IsDemo) { <span>ESTÁS EN LA TIENDA DEMO · Explora sin realizar compras reales</span> }
+        else { <span>TEJIDOS TALI · Catálogo de solicitudes</span> }
+    </div>
+    <header class="topbar">
+        <a class="brand" href="/" aria-label="TALI, inicio"><img src="images/tali-logo.png" alt="TALI" width="180" height="87" /></a>
+        <nav aria-label="Navegación principal">
+            <a class="active" href="#catalog">La colección</a>
+            <a href="#our-story">El universo TALI</a>
+        </nav>
+        <label class="header-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <span class="sr-only">Buscar productos</span>
+            <input type="search" placeholder="Encuentra tu próximo favorito" @bind="SearchTerm" @bind:event="oninput" />
+        </label>
+        <button class="cart-trigger" @onclick="OpenCart" aria-label="@($"Abrir carrito, {Cart.Count} productos")" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l1 14H4L5 7Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg>
+            <span class="cart-word">Mi bolsa</span><span class="cart-count">@Cart.Count</span>
+        </button>
+    </header>
+
+    <main class="storefront">
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-copy">
+                <p class="eyebrow"><span class="tiny-line"></span> EL UNIVERSO DEL CROCHET</p>
+                <h1 id="hero-title">Lo especial<br />se lleva <em>a mano.</em></h1>
+                <p>Texturas que enamoran. Colores que hablan de ti.<br class="desktop-break" /> Descubre el encanto de los tejidos TALI.</p>
+                <a class="primary-link" href="#catalog">Explorar la colección <span aria-hidden="true">↗</span></a>
+                <div class="hero-note"><span class="thread-mark" aria-hidden="true">✳</span><span>Un mundo de detalles,<br /><strong>punto por punto.</strong></span></div>
+            </div>
+            <div class="hero-visual">
+                <div class="hero-photo"><ProductPhoto Product="HeroProduct" Loading="eager" /></div>
+                <div class="hero-photo-caption"><span>TEXTURAS NATURALES</span><strong>Pequeños detalles.<br />Mucha personalidad.</strong></div>
+                <div class="atelier-stamp"><span>TALI</span><small>AMOR POR<br />EL TEJIDO</small></div>
+                <span class="hero-reference">Imagen del archivo de diseños TALI</span>
+            </div>
+        </section>
+
+        <div class="editorial-strip" aria-label="Inspiración de la colección">
+            <span><i aria-hidden="true">✳</i> Texturas con carácter</span>
+            <span><i aria-hidden="true">◇</i> Colores para cada estilo</span>
+            <span><i aria-hidden="true">↗</i> Detalles para descubrir</span>
+        </div>
+
+        <section id="catalog" class="catalog-section" aria-labelledby="catalog-title">
+            <div class="section-heading">
+                <div><p class="eyebrow">ENCUENTRA TU FAVORITO</p><h2 id="catalog-title">Una pieza, muchas historias.</h2></div>
+                <p>Para tus días, tus planes<br />y tu forma de ser.</p>
+            </div>
+            <div class="catalog-toolbar">
+                <div class="category-chips" aria-label="Filtrar por categoría">
+                    <button class="@(SelectedCategory == "" ? "selected" : "")" aria-pressed="@(SelectedCategory == "" ? "true" : "false")" @onclick='() => SelectedCategory = ""'>Todos <span>@Products.Count</span></button>
+                    @foreach (var category in Categories)
+                    {
+                        <button class="@(SelectedCategory == category ? "selected" : "")" aria-pressed="@(SelectedCategory == category ? "true" : "false")" @onclick="() => SelectedCategory = category">@category</button>
+                    }
+                </div>
+                <label class="sort-control"><span class="sr-only">Ordenar productos</span><select @bind="SortMode">
+                    <option value="featured">Selección TALI</option><option value="price-asc">Precio: menor a mayor</option><option value="price-desc">Precio: mayor a menor</option><option value="name">Nombre</option>
+                </select></label>
+            </div>
+            <div class="catalog-meta"><span role="status">@FilteredProducts.Count() piezas@(string.IsNullOrWhiteSpace(SearchTerm) ? "" : $" para “{SearchTerm}”")</span>
+                @if (CatalogService.IsDemo) { <span>Catálogo demo · Precios de ejemplo en COP · Imágenes de referencia</span> }
+                else { <span>Precios estimados en COP</span> }
+            </div>
+            @if (Loading)
+            {
+                <div class="empty-state" role="status">Estamos preparando la colección…</div>
+            }
+            else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="notice error" role="alert">@ErrorMessage</div>
+            }
+            else if (!FilteredProducts.Any())
+            {
+                <div class="empty-state"><span class="empty-symbol" aria-hidden="true">⌕</span><h3>No encontramos esa pieza</h3><p>Prueba otra palabra o explora toda la colección.</p><button class="primary-link" @onclick="ResetFilters">Ver todos los productos</button></div>
+            }
+            else
+            {
+                <div class="catalog">
+                    @foreach (var product in FilteredProducts)
+                    {
+                        <article class="product-card" @key="product.Id">
+                            <button class="product-image" @onclick="() => OpenProduct(product)" aria-label="@($"Ver detalles de {product.Nombre}")" aria-haspopup="dialog">
+                                <ProductPhoto Product="product" />
+                                @if (CatalogService.IsDemo) { <span class="image-label">REFERENCIA DEMO</span> }
+                                <span class="quick-view">Descubrir la pieza <span aria-hidden="true">↗</span></span>
+                            </button>
+                            <div class="product-body">
+                                <p class="category">@product.Categoria</p>
+                                <button class="product-name" @onclick="() => OpenProduct(product)"><h3>@product.Nombre</h3></button>
+                                <p class="product-description">@Description(product)</p>
+                                <div class="product-bottom"><span class="price">@Money(product.PrecioSugerido)<small> COP</small></span>
+                                    <button class="add-button" @onclick="() => AddToCart(product)" aria-label="@($"Agregar {product.Nombre} al carrito")"><span aria-hidden="true">+</span></button>
+                                </div>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        <section id="our-story" class="story-section">
+            <div class="story-brand"><img src="images/tali-icon.png" alt="Bolso tejido del emblema TALI" loading="lazy" /></div>
+            <div><p class="eyebrow">EL HILO QUE NOS UNE</p><h2>Más que un accesorio.<br /><em>Una forma de expresarte.</em></h2><p>Nos inspiran las texturas, las combinaciones inesperadas y esa pieza que hace tuyo cualquier día. Bienvenido al universo TALI.</p><a class="text-link" href="#catalog">Encuentra tu próxima historia <span aria-hidden="true">↗</span></a></div>
+        </section>
+    </main>
+    <footer><a href="/" aria-label="TALI, volver al inicio"><img src="images/tali-logo.png" alt="TALI" width="130" height="63" /></a><p>El encanto está en los detalles.</p><span>@(CatalogService.IsDemo ? "Demostración local · Sin pagos ni pedidos reales" : "Disponibilidad y condiciones por confirmar")</span></footer>
+</div>
+
+<p class="sr-only" role="status" aria-live="polite">@Announcement</p>
+
+@if (Overlay != "")
+{
+    <div class="overlay-backdrop" @onclick="CloseOverlay">
+        <section id="store-dialog" class="@(Overlay == "product" ? "product-dialog" : "cart-drawer")" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1" @onclick:stopPropagation>
+            <button class="dialog-close" data-dialog-close @onclick="CloseOverlay" aria-label="Cerrar ventana">×</button>
+            @if (Overlay == "product" && SelectedProduct is { } product)
+            {
+                <div class="detail-photo"><ProductPhoto Product="product" Loading="eager" /></div>
+                <div class="detail-copy"><p class="eyebrow">@product.Categoria</p><h2 id="dialog-title">@product.Nombre</h2><p>@Description(product)</p><p class="detail-price">@Money(product.PrecioSugerido) <small>COP</small></p>
+                    @if (CatalogService.IsDemo)
+                    {
+                        <p class="demo-note">Pieza de demostración. La fotografía pertenece al archivo TALI; nombre, precio y descripción son ejemplos, no una oferta de venta.</p>
+                    }
+                    <dl><div><dt>Inspiración</dt><dd>Tejido con textura y personalidad</dd></div><div><dt>Colores y medidas</dt><dd>Por confirmar en el catálogo definitivo</dd></div></dl>
+                    <button class="primary-link full-width" @onclick="() => AddAndOpenCart(product)">Agregar a mi bolsa <span aria-hidden="true">+</span></button>
+                </div>
+            }
+            else if (Overlay == "confirmation")
+            {
+                <div class="confirmation"><span class="confirmation-icon" aria-hidden="true">✓</span><p class="eyebrow">RECORRIDO COMPLETADO</p><h2 id="dialog-title">@(CatalogService.IsDemo ? "¡Así de fácil sería!" : "Solicitud enviada")</h2>
+                    <p>@(CatalogService.IsDemo ? "Terminaste una compra de prueba. No se realizó ningún cobro ni se creó un pedido real." : "Tu solicitud fue enviada para revisión. Disponibilidad, precio final y entrega requieren confirmación.")</p>
+                    <div class="confirmation-summary"><span>@CompletedCount piezas · @(CatalogService.IsDemo ? "Total simulado" : "Total estimado")</span><strong>@Money(CompletedTotal) COP</strong></div>
+                    <button class="primary-link full-width" @onclick="CloseOverlay">Seguir explorando</button></div>
+            }
+            else
+            {
+                <div class="drawer-header"><p class="eyebrow">TUS NUEVOS FAVORITOS</p><h2 id="dialog-title">@(Overlay == "checkout" ? "Revisa tu selección" : "Mi bolsa") <small>(@Cart.Count)</small></h2></div>
+                @if (CatalogService.IsDemo) { <p class="drawer-demo">Modo demo: tu selección solo vive en esta sesión.</p> }
+                @if (Cart.Count == 0)
+                {
+                    <div class="empty-state"><span class="empty-symbol" aria-hidden="true">♡</span><h3>Tu próxima historia empieza aquí</h3><p>Tu bolsa está vacía. Encuentra una pieza que hable de ti.</p><button class="primary-link" @onclick="CloseOverlay">Explorar la colección</button></div>
+                }
+                else
+                {
+                    <div class="cart-items">
+                        @foreach (var item in Cart.Items)
+                        {
+                            <article class="cart-item" @key="item.Product.Id">
+                                <div class="cart-thumbnail"><ProductPhoto Product="item.Product" /></div>
+                                <div class="cart-item-copy"><h3>@item.Product.Nombre</h3><p>@Money(item.UnitPrice) COP / unidad</p>
+                                    <div class="quantity-row"><button @onclick="() => Cart.ChangeQuantity(item, -1)" aria-label="@($"Reducir cantidad de {item.Product.Nombre}")">−</button><span aria-label="Cantidad">@item.Quantity</span><button disabled="@(item.Quantity >= 99)" @onclick="() => Cart.ChangeQuantity(item, 1)" aria-label="@($"Aumentar cantidad de {item.Product.Nombre}")">+</button><button class="remove-button" @onclick="() => Cart.Remove(item)" aria-label="@($"Quitar {item.Product.Nombre}")">Quitar</button></div>
+                                </div><strong>@Money(item.Total)</strong>
+                                @if (!CatalogService.IsDemo) { <label class="item-personalization">Personalización<input placeholder="Color, tamaño o detalles" @bind="item.Personalizacion" /></label> }
+                            </article>
+                        }
+                    </div>
+                    <div class="checkout-summary"><div><span>Subtotal</span><strong>@Money(Cart.Total) COP</strong></div><p>@(CatalogService.IsDemo ? "Total de ejemplo. Esta prueba no calcula envíos ni procesa pagos." : "Valor estimado; envío y condiciones por confirmar.")</p></div>
+                    @if (!string.IsNullOrWhiteSpace(CheckoutError)) { <p role="alert" class="notice error">@CheckoutError</p> }
+                    @if (Overlay == "checkout")
+                    {
+                        @if (CatalogService.IsDemo)
+                        {
+                            <div class="demo-checkout"><h3>Una prueba, sin compromisos</h3><p>No necesitamos tus datos personales. Al confirmar, verás el final del recorrido y tu bolsa de prueba se vaciará.</p><button class="primary-link full-width" @onclick="SubmitAsync" disabled="@Submitting">Confirmar compra de prueba</button></div>
+                        }
+                        else
+                        {
+                            <EditForm Model="Customer" OnValidSubmit="SubmitAsync" class="checkout-form">
+                                <label>Nombre completo<input @bind="Customer.CustomerName" required autocomplete="name" /></label>
+                                <label>Teléfono<input @bind="Customer.Phone" required type="tel" autocomplete="tel" /></label>
+                                <label>Correo electrónico (opcional)<input @bind="Customer.Email" type="email" autocomplete="email" /></label>
+                                <label>Notas y personalización<textarea @bind="Customer.Notes"></textarea></label>
+                                <button class="primary-link" type="submit" disabled="@Submitting">@(Submitting ? "Enviando…" : "Enviar solicitud")</button>
+                            </EditForm>
+                        }
+                        <button class="text-link back-to-bag" @onclick='() => SetOverlay("cart")'>Volver a mi bolsa</button>
+                    }
+                    else
+                    {
+                        <button class="primary-link full-width" @onclick='() => SetOverlay("checkout")'>@(CatalogService.IsDemo ? "Continuar con la prueba" : "Continuar con la solicitud") <span aria-hidden="true">→</span></button>
+                        <button class="text-link back-to-bag" @onclick="CloseOverlay">Seguir explorando</button>
+                    }
+                }
+            }
+        </section>
+    </div>
+}
+
+@if (ToastVisible)
+{
+    <div class="cart-toast" role="status"><span>✓ @LastAdded agregado a tu bolsa</span><button @onclick="OpenCart">Ver bolsa →</button><button aria-label="Cerrar aviso" @onclick="() => ToastVisible = false">×</button></div>
+}
+
+@code {
+    private bool Loading = true, Submitting, ToastVisible, DialogPending;
+    private string SearchTerm = "", SelectedCategory = "", SortMode = "featured", ErrorMessage = "", CheckoutError = "", Overlay = "", Announcement = "", LastAdded = "";
+    private List<CatalogProduct> Products = [];
+    private CatalogProduct? SelectedProduct;
+    private CatalogProduct HeroProduct => DemoCatalogService.Products[0];
+    private CustomerOrderRequest Customer = new();
+    private decimal CompletedTotal;
+    private int CompletedCount;
+    private IJSObjectReference? DialogModule;
+    private DotNetObjectReference<Home>? SelfReference;
+    private IEnumerable<string> Categories => Products.Select(x => x.Categoria).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct();
+    private IEnumerable<CatalogProduct> FilteredProducts => StorefrontState.Filter(Products, SearchTerm, SelectedCategory, SortMode);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { Products = (await CatalogService.GetProductsAsync()).ToList(); }
+        catch { ErrorMessage = "Leemos tu catálogo con cuidado. No pudimos cargarlo; vuelve a intentarlo más tarde."; }
+        finally { Loading = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            DialogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./storefront.js");
+            SelfReference = DotNetObjectReference.Create(this);
+        }
+        if (DialogPending && DialogModule is not null)
+        {
+            DialogPending = false;
+            await DialogModule.InvokeVoidAsync("openDialog", "store-dialog", SelfReference);
+        }
+    }
+
+    private void SetOverlay(string value) { Overlay = value; ToastVisible = false; DialogPending = true; CheckoutError = ""; }
+    private void OpenCart() => SetOverlay("cart");
+    private void OpenProduct(CatalogProduct product) { SelectedProduct = product; SetOverlay("product"); }
+    private void AddAndOpenCart(CatalogProduct product) { AddToCart(product); OpenCart(); }
+    private void AddToCart(CatalogProduct product)
+    {
+        Cart.Add(product); LastAdded = product.Nombre; ToastVisible = true;
+        Announcement = $"{product.Nombre} agregado. Tu bolsa tiene {Cart.Count} productos.";
+    }
+
+    [JSInvokable]
+    public async Task CloseOverlay()
+    {
+        if (DialogModule is not null) await DialogModule.InvokeVoidAsync("closeDialog");
+        Overlay = ""; DialogPending = false;
+        StateHasChanged();
+    }
+
+    private void ResetFilters() { SearchTerm = ""; SelectedCategory = ""; SortMode = "featured"; }
+    private async Task SubmitAsync()
+    {
+        if (Submitting || Cart.Count == 0) return;
+        if (!CatalogService.IsDemo && (string.IsNullOrWhiteSpace(Customer.CustomerName) || string.IsNullOrWhiteSpace(Customer.Phone)))
+        {
+            CheckoutError = "Completa tu nombre y teléfono."; return;
+        }
+        Submitting = true; CheckoutError = "";
+        try
+        {
+            CompletedTotal = Cart.Total; CompletedCount = Cart.Count;
+            await CatalogService.SubmitOrderAsync(Customer, Cart.Items);
+            Cart.Clear(); Customer = new(); SetOverlay("confirmation");
+            Announcement = CatalogService.IsDemo ? "Prueba completada. No se creó un pedido real." : "Solicitud enviada.";
+        }
+        catch { CheckoutError = "No pudimos completar la solicitud. Tu selección sigue en la bolsa."; }
+        finally { Submitting = false; }
+    }
+
+    private static string Description(CatalogProduct product) => product.Id switch
+    {
+        "demo-1" => "Tonos tierra y un aire de verano.",
+        "demo-2" => "Un toque de color para salir de lo habitual.",
+        "demo-3" => "Textura dorada que se roba las miradas.",
+        "demo-4" => "Azul profundo y flecos en movimiento.",
+        "demo-5" => "Una silueta relajada, llena de textura.",
+        "demo-6" => "Calidez y detalles con espíritu bohemio.",
+        "demo-7" => "Rayas suaves para acompañar tus días.",
+        "demo-8" => "Un pequeño acento de color y alegría.",
+        _ => "Descubre los detalles de esta pieza TALI."
+    };
+    private static string Money(decimal value) => "$ " + value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("es-CO"));
+    public async ValueTask DisposeAsync()
+    {
+        if (DialogModule is not null)
+        {
+            await DialogModule.InvokeVoidAsync("closeDialog");
+            await DialogModule.DisposeAsync();
+        }
+        SelfReference?.Dispose();
+    }
+}
