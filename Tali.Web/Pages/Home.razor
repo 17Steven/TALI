@@ -16,9 +16,9 @@
         else { <span>TEJIDOS TALI · Catálogo de solicitudes</span> }
     </div>
     <header class="topbar">
-        <a class="brand" href="/" aria-label="TALI, inicio"><img src="images/tali-logo.png" alt="TALI" width="180" height="87" /></a>
+        <a class="brand" href="/" aria-label="TALI, inicio"><img src="images/tali-logo-4k-transparent.png?v=app-palette-4k-1" alt="TALI Sky Design" width="180" height="91" /></a>
         <nav aria-label="Navegación principal">
-            <a class="active" href="#catalog">La colección</a>
+            <a href="#catalog">La colección</a>
             <a href="#our-story">El universo TALI</a>
         </nav>
         <label class="header-search">
@@ -78,11 +78,11 @@
             </div>
             @if (Loading)
             {
-                <div class="empty-state" role="status">Estamos preparando la colección…</div>
+                <div class="empty-state" role="status"><p>Estamos preparando la colección…</p><div class="loader-skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>
             }
             else if (!string.IsNullOrWhiteSpace(ErrorMessage))
             {
-                <div class="notice error" role="alert">@ErrorMessage</div>
+                <div class="notice error" role="alert"><strong>No pudimos cargar la colección.</strong> @ErrorMessage</div>
             }
             else if (!FilteredProducts.Any())
             {
@@ -113,12 +113,12 @@
             }
         </section>
 
-        <section id="our-story" class="story-section">
-            <div class="story-brand"><img src="images/tali-icon.png" alt="Bolso tejido del emblema TALI" loading="lazy" /></div>
-            <div><p class="eyebrow">EL HILO QUE NOS UNE</p><h2>Más que un accesorio.<br /><em>Una forma de expresarte.</em></h2><p>Nos inspiran las texturas, las combinaciones inesperadas y esa pieza que hace tuyo cualquier día. Bienvenido al universo TALI.</p><a class="text-link" href="#catalog">Encuentra tu próxima historia <span aria-hidden="true">↗</span></a></div>
+        <section id="our-story" class="story-section" aria-labelledby="story-title">
+            <div class="story-brand"><img src="images/tali-logo-4k-transparent.png?v=app-palette-4k-1" alt="TALI Sky Design" loading="lazy" /></div>
+            <div><p class="eyebrow">EL HILO QUE NOS UNE</p><h2 id="story-title">Más que un accesorio.<br /><em>Una forma de expresarte.</em></h2><p>Nos inspiran las texturas, las combinaciones inesperadas y esa pieza que hace tuyo cualquier día. Bienvenido al universo TALI.</p><a class="text-link" href="#catalog">Encuentra tu próxima historia <span aria-hidden="true">↗</span></a></div>
         </section>
     </main>
-    <footer><a href="/" aria-label="TALI, volver al inicio"><img src="images/tali-logo.png" alt="TALI" width="130" height="63" /></a><p>El encanto está en los detalles.</p><span>@(CatalogService.IsDemo ? "Demostración local · Sin pagos ni pedidos reales" : "Disponibilidad y condiciones por confirmar")</span></footer>
+    <footer><a href="/" aria-label="TALI, volver al inicio"><img src="images/tali-logo-4k-transparent.png?v=app-palette-4k-1" alt="TALI Sky Design" width="130" height="66" /></a><p>El encanto está en los detalles.</p><span>@(CatalogService.IsDemo ? "Demostración local · Sin pagos ni pedidos reales" : "Disponibilidad y condiciones por confirmar")</span></footer>
 </div>
 
 <p class="sr-only" role="status" aria-live="polite">@Announcement</p>
