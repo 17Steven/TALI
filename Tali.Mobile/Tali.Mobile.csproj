@@ -9,16 +9,19 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>TALI</ApplicationTitle>
     <ApplicationId>com.tali.crochetstudio</ApplicationId>
-    <ApplicationDisplayVersion>1.4</ApplicationDisplayVersion>
-    <ApplicationVersion>6</ApplicationVersion>
+    <ApplicationDisplayVersion>1.11</ApplicationDisplayVersion>
+    <ApplicationVersion>13</ApplicationVersion>
     <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
 
   <ItemGroup>
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\tali-launcher-icon.png" Color="#0F8E93" BaseSize="512,512" />
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#F4FBFA" BaseSize="128,128" />
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\tali_launcher_icon_v2_safe.png" Color="#FFFFFF" BaseSize="512,512" />
+    <MauiSplashScreen Include="Resources\Splash\tali_startup.png" Color="#F5F9FD" BaseSize="320,320" />
+    <MauiImage Include="Resources\Images\tali_brand_logo_v2_ui.png" />
+    <MauiImage Include="Resources\Images\tali_loader_logo.png" />
     <MauiFont Include="Resources\Fonts\fa-solid-900.ttf" Alias="FontAwesomeSolid" />
+    <MauiAsset Remove="Resources\Raw\backup-movements-20260923.json" />
   </ItemGroup>
 
   <ItemGroup>

@@ -10,6 +10,7 @@ internal enum TaliFieldKind
     Choice,
     Segmented,
     Date,
+    Password,
     Multiline
 }
 
@@ -37,18 +38,20 @@ internal sealed class TaliFormRequest
 
 internal static class TaliFormDialog
 {
-    private static readonly Color Primary = Color.FromArgb("#0F8E93");
-    private static readonly Color Secondary = Color.FromArgb("#26B6B8");
-    private static readonly Color Soft = Color.FromArgb("#E8F7F5");
-    private static readonly Color FieldBackground = Color.FromArgb("#F4FBFA");
-    private static readonly Color Text = Color.FromArgb("#173E45");
-    private static readonly Color Muted = Color.FromArgb("#6E8589");
-    private static readonly Color BorderColor = Color.FromArgb("#CFE7E4");
+    private static readonly Color Primary = Color.FromArgb("#003C72");
+    private static readonly Color Secondary = Color.FromArgb("#24649A");
+    private static readonly Color Soft = Color.FromArgb("#EDF4FB");
+    private static readonly Color FieldBackground = Color.FromArgb("#F5F9FD");
+    private static readonly Color Text = Color.FromArgb("#15344F");
+    private static readonly Color Muted = Color.FromArgb("#526B82");
+    private static readonly Color BorderColor = Color.FromArgb("#CADCEA");
     private static readonly Color Error = Color.FromArgb("#B94A48");
     private static readonly CultureInfo ColombianCulture = new("es-CO");
 
-    public static Task<IReadOnlyDictionary<string, string>?> ShowAsync(Grid host, TaliFormRequest request)
+    public static async Task<IReadOnlyDictionary<string, string>?> ShowAsync(Grid host, TaliFormRequest request)
     {
+        using var session = TaliOverlaySession.TryCreate(host);
+        if (session is null) return null;
         var completion = new TaskCompletionSource<IReadOnlyDictionary<string, string>?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var controls = new Dictionary<string, View>();
         var valueReaders = new Dictionary<string, Func<string>>();
@@ -62,7 +65,7 @@ internal static class TaliFormDialog
 
         var overlay = new Grid
         {
-            BackgroundColor = Color.FromArgb("#A6173E45"),
+            BackgroundColor = Color.FromArgb("#A615344F"),
             Padding = new Thickness(16, 28)
         };
         Grid.SetRowSpan(overlay, Math.Max(1, host.RowDefinitions.Count));
@@ -202,15 +205,17 @@ internal static class TaliFormDialog
         };
         overlay.Add(card);
 
-        void Close(IReadOnlyDictionary<string, string>? result)
+        async Task CloseAsync(IReadOnlyDictionary<string, string>? result)
         {
-            if (host.Children.Contains(overlay)) host.Remove(overlay);
-            completion.TrySetResult(result);
+            try
+            {
+                if (await session.CloseAsync()) completion.TrySetResult(result);
+            }
+            catch (Exception error) { completion.TrySetException(error); }
         }
-
-        closeButton.Clicked += (_, _) => Close(null);
-        cancelButton.Clicked += (_, _) => Close(null);
-        submitButton.Clicked += (_, _) =>
+        closeButton.Clicked += async (_, _) => await CloseAsync(null);
+        cancelButton.Clicked += async (_, _) => await CloseAsync(null);
+        submitButton.Clicked += async (_, _) =>
         {
             var values = valueReaders.ToDictionary(pair => pair.Key, pair => pair.Value());
             var missing = request.Fields.FirstOrDefault(field => field.Required && string.IsNullOrWhiteSpace(values[field.Key]));
@@ -233,17 +238,13 @@ internal static class TaliFormDialog
                 return;
             }
 
-            Close(values);
+            await CloseAsync(values);
         };
 
-        host.Add(overlay);
-        // En Android el orden visual se recalcula al cambiar ZIndex después de adjuntar la vista.
-        // Asignarlo antes de Add podía dejar el formulario detrás del contenido principal.
-        overlay.ZIndex = 1000;
         request.ConfigureControls?.Invoke(controls);
-        return completion.Task;
+        await session.OpenAsync(overlay, card, () => CloseAsync(null));
+        return await completion.Task;
     }
-
     private static double CalculateCardHeight(IReadOnlyList<TaliFormField> fields)
     {
         const double chromeHeight = 190;
@@ -371,6 +372,25 @@ internal static class TaliFormDialog
                 };
                 control = editor;
                 valueReaders[definition.Key] = () => editor.Text ?? "";
+                break;
+            }
+            case TaliFieldKind.Password:
+            {
+                var entry = new Entry
+                {
+                    Text = definition.InitialValue,
+                    Placeholder = definition.Placeholder,
+                    PlaceholderColor = Muted,
+                    TextColor = Text,
+                    BackgroundColor = Colors.Transparent,
+                    FontSize = 14,
+                    Keyboard = Keyboard.Default,
+                    ReturnType = ReturnType.Done,
+                    IsPassword = true,
+                    ClearButtonVisibility = ClearButtonVisibility.WhileEditing
+                };
+                control = entry;
+                valueReaders[definition.Key] = () => entry.Text ?? "";
                 break;
             }
             default:

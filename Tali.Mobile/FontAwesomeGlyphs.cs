@@ -15,6 +15,11 @@ internal static class FontAwesomeGlyphs
     public const string Gear = "\uf013";
     public const string Users = "\uf0c0";
     public const string Database = "\uf1c0";
+    public const string Cloud = "\uf0c2";
+    public const string Globe = "\uf0ac";
     public const string Calendar = "\uf133";
     public const string Check = "\uf00c";
+    public const string Info = "\uf129";
+    public const string TriangleExclamation = "\uf071";
+    public const string Trash = "\uf1f8";
 }

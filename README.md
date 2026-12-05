@@ -1,5 +1,11 @@
 # TALI
 
+La entrega Android actual es **1.11 (código 13)**, con SQLite local y acceso y sincronización privada mediante Supabase. Consulta la [nota de entrega](docs/mobile-release-1.11.md) y la [configuración de Supabase](docs/db/README.md).
+
+La [tienda Blazor](Tali.Web/) inicia en modo demo, sin cobros ni pedidos reales. Para ejecutarla en local: `dotnet run --project Tali.Web/Tali.Web.csproj`.
+
+Las notas de Android 1.4 y la aplicación HTML de abajo se conservan como referencia histórica.
+
 ## Versión Android .NET MAUI
 
 La app Android MAUI está en:

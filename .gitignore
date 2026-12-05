@@ -22,6 +22,9 @@ qa/video-reference/
 *.sqlite
 *.sqlite3
 TALI-backup-*.json
+/Respaldos/
+/Tali.Mobile/Resources/Raw/backup-movements-*.json
+/.engram/
 
 # Signing secrets must never be committed
 *.keystore
@@ -36,3 +39,4 @@ Thumbs.db
 Desktop.ini
 
 
+.atl/

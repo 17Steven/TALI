@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Hosting;
 using Tali.Mobile.Services;
 #if ANDROID
@@ -31,6 +32,9 @@ public static class MauiProgram
             });
 
         builder.Services.AddSingleton<TaliStore>();
+        builder.Services.AddSingleton<ISupabaseAuthSessionService>(_ => new SupabaseAuthSessionService(new HttpClient()));
+        builder.Services.AddSingleton<ITaliCloudSyncService>(services => new TaliSupabaseSyncService(new HttpClient(), services.GetRequiredService<ISupabaseAuthSessionService>()));
+        builder.Services.AddSingleton<ILocalAuthenticationService, LocalAuthenticationService>();
         builder.Services.AddSingleton<MainPage>();
 
         return builder.Build();

@@ -1,0 +1,24 @@
+package: name='com.tali.crochetstudio' versionCode='13' versionName='1.11' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+PASS: Release manifest is not debuggable
+PASS: legacy and Android12 backup exclusions compiled and referenced
+PASS: customer backup domains retain previous defaults
+PASS: fixed recovery financial JSON is absent from APK
+E: full-backup-content (line=1)
+  E: exclude (line=1)
+    A: domain="sharedpref" (Raw: "sharedpref")
+    A: path="com.tali.crochetstudio.microsoft.maui.essentials.preferences.xml" (Raw: "com.tali.crochetstudio.microsoft.maui.essentials.preferences.xml")
+E: data-extraction-rules (line=1)
+  E: cloud-backup (line=1)
+    E: exclude (line=1)
+      A: domain="sharedpref" (Raw: "sharedpref")
+      A: path="com.tali.crochetstudio.microsoft.maui.essentials.preferences.xml" (Raw: "com.tali.crochetstudio.microsoft.maui.essentials.preferences.xml")
+  E: device-transfer (line=1)
+    E: exclude (line=1)
+      A: domain="sharedpref" (Raw: "sharedpref")
+      A: path="com.tali.crochetstudio.microsoft.maui.essentials.preferences.xml" (Raw: "com.tali.crochetstudio.microsoft.maui.essentials.preferences.xml")
+package: name='com.tali.crochetstudio' versionCode='13' versionName='1.11' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+Signer #1 certificate SHA-256 digest: f35ac7fe86e5dc84a910c95f2ff0d372d5ccb7839e2bff3f72bbbd3341d1cbc0
+APK SHA256: 4DBF62809F15ED509C89DE59D9D2D4DF799BD2EDF73B65DEE45C6CB71FCD2C43
+Artifact bytes: 31893973
+Prior APK backup: artifacts\TALI-before-production-1.10-code12-20261021.apk
+PASS: frozen source unchanged

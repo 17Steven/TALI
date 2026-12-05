@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Native Android controls use the same blue brand as the MAUI views. -->
+    <color name="colorPrimary">#003C72</color>
+    <color name="colorPrimaryDark">#15344F</color>
+    <color name="colorAccent">#003C72</color>
+    <color name="colorActionMenuTextColor">#FFFFFF</color>
+</resources>

@@ -41,8 +41,10 @@ public sealed class SupabaseCatalogService(HttpClient http) : ICatalogService
         var personalization = string.Join("; ", cart.Where(item => !string.IsNullOrWhiteSpace(item.Personalizacion)).Select(item => $"{item.Product.Nombre}: {item.Personalizacion}"));
         var quantity = cart.Sum(item => item.Quantity);
 
+        var requestId = Guid.NewGuid().ToString("D");
         var requestPayload = new
         {
+            id = requestId,
             negocio_id = BusinessId,
             cliente_nombre = customer.CustomerName.Trim(),
             cliente_telefono = customer.Phone.Trim(),
@@ -55,14 +57,9 @@ public sealed class SupabaseCatalogService(HttpClient http) : ICatalogService
             notas_gestion = ""
         };
 
-        using var orderMessage = CreateRequest(HttpMethod.Post, "solicitudes_pedido?select=id", requestPayload, "return=representation");
+        using var orderMessage = CreateRequest(HttpMethod.Post, "solicitudes_pedido", requestPayload);
         using var orderResponse = await http.SendAsync(orderMessage);
         await EnsureSuccessAsync(orderResponse, "crear solicitud");
-        var createdRows = await orderResponse.Content.ReadFromJsonAsync<List<CreatedRequestDto>>(JsonOptions) ?? [];
-        var requestId = createdRows.FirstOrDefault()?.Id;
-
-        if (string.IsNullOrWhiteSpace(requestId))
-            return;
 
         var itemPayload = cart.Select(item => new
         {
@@ -83,7 +80,8 @@ public sealed class SupabaseCatalogService(HttpClient http) : ICatalogService
     {
         var message = new HttpRequestMessage(method, $"{SupabaseUrl}/rest/v1/{path}");
         message.Headers.Add("apikey", SupabaseKey);
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", SupabaseKey);
+        if (SupabaseKey.StartsWith("eyJ", StringComparison.Ordinal))
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", SupabaseKey);
         message.Headers.Add("Prefer", prefer);
         if (body is not null)
             message.Content = JsonContent.Create(body, options: JsonOptions);
@@ -99,8 +97,4 @@ public sealed class SupabaseCatalogService(HttpClient http) : ICatalogService
         throw new InvalidOperationException($"No fue posible {action}. {details}");
     }
 
-    private sealed class CreatedRequestDto
-    {
-        public string Id { get; set; } = "";
-    }
 }

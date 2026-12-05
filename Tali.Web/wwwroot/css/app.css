@@ -1,17 +1,17 @@
 /* TALI storefront: palette shared with Tali.Mobile/MainPage.cs. */
 :root {
-  --background: #F4FBFA;
+  --background: #F5F9FD;
   --paper: #FFFFFF;
-  --primary: #0F8E93;
-  --secondary: #26B6B8;
-  --soft: #D7F2EF;
-  --accent: #79D4CE;
-  --ink: #173E45;
-  --muted: #6E8589;
-  --line: #CFE7E4;
+  --primary: #003C72;
+  --secondary: #24649A;
+  --soft: #E4EFF8;
+  --accent: #8FB7D9;
+  --ink: #15344F;
+  --muted: #526B82;
+  --line: #CADCEA;
   --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
-  --shadow: 0 18px 52px rgba(23, 62, 69, .10);
+  --shadow: 0 18px 52px rgba(21, 52, 79, .10);
   --ease: cubic-bezier(.22, .61, .36, 1);
 }
 * { box-sizing: border-box; }
@@ -73,8 +73,8 @@ h1 em { color: var(--primary); font-weight: 400; }
 .hero-photo-caption { padding: 20px 26px 34px; background: var(--paper); }
 .hero-photo-caption > span { display: block; margin-bottom: 6px; font-size: .625rem; letter-spacing: .12em; font-weight: 600; }
 .hero-photo-caption strong { font-family: var(--serif); font-size: clamp(22px, 2.25vw, 30px); font-weight: 400; line-height: 1.15; letter-spacing: -.025em; }
-.atelier-stamp { position: absolute; right: 18px; top: 18px; display: grid; place-content: center; gap: 2px; width: 88px; height: 88px; border-radius: 50%; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 4px 20px rgba(23, 62, 69, .08); }
-.atelier-stamp > span { font-family: var(--serif); font-size: 25px; letter-spacing: .08em; }
+.atelier-stamp { position: absolute; right: 18px; top: 18px; display: grid; place-content: center; gap: 2px; width: 88px; height: 88px; border-radius: 50%; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 4px 20px rgba(21, 52, 79, .08); }
+.atelier-stamp > img { width: 64px; height: auto; margin-inline: auto; object-fit: contain; }
 .atelier-stamp small { font-size: .5rem; letter-spacing: .07em; }
 .hero-reference { position: absolute; bottom: 12px; left: 26px; right: 26px; font-size: .5625rem; }
 .editorial-strip { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 25px 8px; border-bottom: 1px solid var(--line); font-size: .8125rem; }
@@ -133,7 +133,7 @@ footer p { margin: 0; font-family: var(--serif); font-size: 1.0625rem; }
 footer > span { margin-left: auto; max-width: 35ch; font-size: .6875rem; text-align: right; }
 
 /* Existing dialog/focus logic stays in storefront.js. */
-.overlay-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: flex-end; background: rgba(23, 62, 69, .48); backdrop-filter: blur(4px); }
+.overlay-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: flex-end; background: rgba(21, 52, 79, .48); backdrop-filter: blur(4px); }
 .cart-drawer, .product-dialog { position: relative; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); box-shadow: var(--shadow); }
 .cart-drawer { width: min(550px, 100%); height: 100%; padding: 40px 30px max(30px, env(safe-area-inset-bottom)); animation: drawer-enter .24s var(--ease); }
 .dialog-close { position: absolute; top: 16px; right: 16px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--paper); font-size: 26px; line-height: 1; }
@@ -269,7 +269,7 @@ dd { margin: 4px 0 0; }
   .hero-photo-caption { padding: 18px 20px 34px; }
   .hero-photo-caption strong { font-size: 25px; }
   .atelier-stamp { width: 74px; height: 74px; right: 14px; top: 14px; }
-  .atelier-stamp > span { font-size: 22px; }
+  .atelier-stamp > img { width: 54px; }
   .editorial-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 22px 0; text-align: center; font-size: .6875rem; }
   .editorial-strip span { display: flex; flex-direction: column; gap: 5px; }
   .editorial-strip i { font-size: 23px; }
