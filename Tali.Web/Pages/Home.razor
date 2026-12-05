@@ -33,19 +33,46 @@
     </header>
 
     <main class="storefront">
-        <section class="hero" aria-labelledby="hero-title">
+        <section class="hero hero-showcase" aria-labelledby="hero-title">
+            <svg class="showcase-thread" viewBox="0 0 1300 760" preserveAspectRatio="none" aria-hidden="true"><path d="M-50 590C150 380 370 760 650 540S890 60 1080 180 1160 550 990 500 1000 170 1400 70" /></svg>
             <div class="hero-copy">
-                <p class="eyebrow"><span class="tiny-line"></span> EL UNIVERSO DEL CROCHET</p>
-                <h1 id="hero-title">Lo especial<br />se lleva <em>a mano.</em></h1>
+                <h1 id="hero-title"><span>Lo especial</span><span>se lleva</span><em>a mano.</em></h1>
                 <p>Texturas que enamoran. Colores que hablan de ti.<br class="desktop-break" /> Descubre el encanto de los tejidos TALI.</p>
                 <a class="primary-link" href="#catalog">Explorar la colección <span aria-hidden="true">↗</span></a>
-                <div class="hero-note"><span class="thread-mark" aria-hidden="true">✳</span><span>Un mundo de detalles,<br /><strong>punto por punto.</strong></span></div>
+                <a class="hero-note" href="#our-story"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 22C12 0 32 3 32 20S12 37 14 21 48 7 60 22M52 17l8 5-7 5" /></svg><span>Sigue el hilo.<br /><strong>Descubre el universo TALI.</strong></span></a>
             </div>
             <div class="hero-visual">
-                <div class="hero-photo"><ProductPhoto Product="HeroProduct" Loading="eager" /></div>
-                <div class="hero-photo-caption"><span>TEXTURAS NATURALES</span><strong>Pequeños detalles.<br />Mucha personalidad.</strong></div>
-                <div class="atelier-stamp"><img src="images/tali-logo.png?v=blue-20260908" alt="TALI Sky Design" width="64" height="32" /><small>AMOR POR<br />EL TEJIDO</small></div>
-                <span class="hero-reference">Imagen del archivo de diseños TALI</span>
+                @if (HeroProduct is { } hero)
+                {
+                    <div class="hero-stage" role="region" aria-roledescription="carrusel" aria-label="Piezas destacadas">
+                        <div class="hero-photo" id="featured-photo" data-hero-swipe>
+                            @foreach (var piece in FeaturedProducts)
+                            {
+                                <div class="hero-frame @FeaturedPosition(piece)" aria-hidden="@(piece.Id == hero.Id ? "false" : "true")" @key="piece.Id"><ProductPhoto Product="piece" Loading="eager" /></div>
+                            }
+                        </div>
+                        <div class="showcase-controls">
+                            <button class="showcase-arrow" aria-label="Pieza anterior" @onclick="() => MoveFeatured(-1)" disabled="@(FeaturedProducts.Count() < 2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg></button>
+                            <span><strong>@((FeaturedIndex + 1).ToString("D2"))</strong> / @FeaturedProducts.Count().ToString("D2")</span>
+                            <button class="showcase-arrow" aria-label="Siguiente pieza" @onclick="() => MoveFeatured(1)" disabled="@(FeaturedProducts.Count() < 2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
+                        </div>
+                        <button class="hero-discover" @onclick="() => OpenProduct(hero)" aria-label="@($"Descubrir {hero.Nombre}")">Descubrir la pieza <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14" /></svg></button>
+                    </div>
+                    <div class="hero-selection">
+                        <div class="featured-caption" aria-live="polite" aria-atomic="true"><strong>@hero.Nombre</strong><span>@Description(hero)</span></div>
+                        <div class="featured-choices" role="group" aria-label="Elegir pieza destacada">
+                            @foreach (var piece in FeaturedProducts)
+                            {
+                                <button class="featured-choice @(piece.Id == hero.Id ? "is-selected" : "")" aria-pressed="@(piece.Id == hero.Id ? "true" : "false")" aria-controls="featured-photo" aria-label="@($"Mostrar {piece.Nombre}")" @onclick="() => FeaturedId = piece.Id" @key="piece.Id"><ProductPhoto Product="piece" /></button>
+                            }
+                        </div>
+                    </div>
+                    <span class="hero-reference">@(CatalogService.IsDemo ? "Imágenes de referencia · Archivo TALI" : "Selección TALI") · Desliza para explorar</span>
+                }
+                else
+                {
+                    <div class="hero-placeholder"><img src="images/tali-logo.png?v=blue-20260908" alt="TALI Sky Design" /><p>Un mundo de detalles, punto por punto.</p></div>
+                }
             </div>
         </section>
 
@@ -55,9 +82,48 @@
             <span><i aria-hidden="true">↗</i> Detalles para descubrir</span>
         </div>
 
+        <section id="our-story" class="thread-story" aria-labelledby="story-title">
+            <div class="thread-story-copy">
+                <h2 id="story-title">Sigue <em>el hilo.</em></h2>
+                <p>Más que un accesorio, una forma de expresarte. Nos inspiran las texturas, las combinaciones inesperadas y esa pieza que hace tuyo cualquier día.</p>
+                <div class="thread-steps" role="group" aria-label="Explorar el universo del tejido">
+                    @for (var i = 0; i < StoryTitles.Length; i++)
+                    {
+                        var step = i;
+                        <button class="thread-step @(StoryStep == step ? "is-selected" : "")" aria-pressed="@(StoryStep == step ? "true" : "false")" aria-controls="thread-scene" @onclick="() => StoryStep = step"><span class="step-number">0@(step + 1)</span><span>@StoryTitles[step]</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
+                    }
+                </div>
+                <a class="text-link" href="#catalog">Encuentra tu próxima historia <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="thread-scene" id="thread-scene">
+                <div class="thread-art" aria-hidden="true">
+                    <div class="thread-layer @(StoryStep == 0 ? "is-current" : "")">
+                        <svg class="thread-line" viewBox="0 0 480 360"><path class="thread-tail" d="M-20 285C100 330 80 135 190 112S360 118 332 220 173 274 158 190 261 92 291 161 216 248 199 199 243 149 252 185 221 212 226 191M332 220C305 330 410 332 500 280" /><path class="thread-accent" d="M-20 300C100 345 95 150 198 128S341 134 317 214" /></svg>
+                    </div>
+                    <div class="thread-layer @(StoryStep == 1 ? "is-current" : "")">
+                        <svg class="stitch-art" viewBox="0 0 480 360">
+                            @for (var row = 0; row < 5; row++)
+                            {
+                                @for (var col = 0; col < 7; col++)
+                                {
+                                    <g transform="translate(@(74 + col * 48) @(66 + row * 48))"><path d="M0 0C-25-25-20-43 0-31 20-43 25-25 0 0v18" /></g>
+                                }
+                            }
+                        </svg>
+                    </div>
+                    <div class="thread-layer thread-piece @(StoryStep == 2 ? "is-current" : "")">
+                        @if (HeroProduct is { } storyProduct) { <ProductPhoto Product="storyProduct" /> }
+                        else { <img src="images/tali-logo.png?v=blue-20260908" alt="" /> }
+                    </div>
+                </div>
+                <div class="thread-scene-caption" aria-live="polite" aria-atomic="true"><span>@StoryTitles[StoryStep]</span><p>@StoryDescriptions[StoryStep]</p></div>
+                <span class="story-image-note">@(StoryStep == 2 ? (CatalogService.IsDemo ? "Imagen de referencia del archivo TALI" : "Una pieza de nuestra colección") : "Una mirada al universo del crochet")</span>
+            </div>
+        </section>
+
         <section id="catalog" class="catalog-section" aria-labelledby="catalog-title">
             <div class="section-heading">
-                <div><p class="eyebrow">ENCUENTRA TU FAVORITO</p><h2 id="catalog-title">Una pieza, muchas historias.</h2></div>
+                <div><h2 id="catalog-title">Una pieza, muchas historias.</h2></div>
                 <p>Para tus días, tus planes<br />y tu forma de ser.</p>
             </div>
             <div class="catalog-toolbar">
@@ -113,10 +179,7 @@
             }
         </section>
 
-        <section id="our-story" class="story-section" aria-labelledby="story-title">
-            <div class="story-brand"><img src="images/tali-logo.png?v=blue-20260908" alt="TALI Sky Design" loading="lazy" /></div>
-            <div><p class="eyebrow">EL HILO QUE NOS UNE</p><h2 id="story-title">Más que un accesorio.<br /><em>Una forma de expresarte.</em></h2><p>Nos inspiran las texturas, las combinaciones inesperadas y esa pieza que hace tuyo cualquier día. Bienvenido al universo TALI.</p><a class="text-link" href="#catalog">Encuentra tu próxima historia <span aria-hidden="true">↗</span></a></div>
-        </section>
+
     </main>
     <footer><a href="/" aria-label="TALI, volver al inicio"><img src="images/tali-logo.png?v=blue-20260908" alt="TALI Sky Design" width="130" height="66" /></a><p>El encanto está en los detalles.</p><span>@(CatalogService.IsDemo ? "Demostración local · Sin pagos ni pedidos reales" : "Disponibilidad y condiciones por confirmar")</span></footer>
 </div>
@@ -130,7 +193,10 @@
             <button class="dialog-close" data-dialog-close @onclick="CloseOverlay" aria-label="Cerrar ventana">×</button>
             @if (Overlay == "product" && SelectedProduct is { } product)
             {
-                <div class="detail-photo"><ProductPhoto Product="product" Loading="eager" /></div>
+                <div class="detail-photo">
+                    <div class="detail-photo-image @(DetailZoom ? "is-zoomed" : "")"><ProductPhoto Product="product" Loading="eager" /></div>
+                    <button class="photo-zoom" aria-pressed="@(DetailZoom ? "true" : "false")" @onclick="() => DetailZoom = !DetailZoom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6M7 10h6" />@if (!DetailZoom) { <path d="M10 7v6" /> }</svg>@(DetailZoom ? "Ver pieza completa" : "Acercar imagen")</button>
+                </div>
                 <div class="detail-copy"><p class="eyebrow">@product.Categoria</p><h2 id="dialog-title">@product.Nombre</h2><p>@Description(product)</p><p class="detail-price">@Money(product.PrecioSugerido) <small>COP</small></p>
                     @if (CatalogService.IsDemo)
                     {
@@ -200,17 +266,35 @@
     </div>
 }
 
-@if (ToastVisible)
-{
-    <div class="cart-toast" role="status"><span>✓ @LastAdded agregado a tu bolsa</span><button @onclick="OpenCart">Ver bolsa →</button><button aria-label="Cerrar aviso" @onclick="() => ToastVisible = false">×</button></div>
-}
+<div class="cart-toast @(ToastVisible ? "is-visible" : "")" aria-hidden="@(ToastVisible ? "false" : "true")" inert="@(ToastVisible ? null : "")"><span role="status">@(LastAdded.Length > 0 ? $"✓ {LastAdded} agregado a tu bolsa" : "")</span><button @onclick="OpenCart">Ver bolsa →</button><button aria-label="Cerrar aviso" @onclick="() => ToastVisible = false">×</button></div>
 
 @code {
     private bool Loading = true, Submitting, ToastVisible, DialogPending;
     private string SearchTerm = "", SelectedCategory = "", SortMode = "featured", ErrorMessage = "", CheckoutError = "", Overlay = "", Announcement = "", LastAdded = "";
     private List<CatalogProduct> Products = [];
     private CatalogProduct? SelectedProduct;
-    private CatalogProduct HeroProduct => DemoCatalogService.Products[0];
+    private string FeaturedId = "";
+    private int StoryStep;
+    private bool DetailZoom;
+    private static readonly string[] StoryTitles = ["Todo empieza con un hilo", "Punto por punto", "Una pieza, tu historia"];
+    private static readonly string[] StoryDescriptions = ["Un color, una posibilidad. El comienzo de algo que habla de ti.", "El encanto está en los detalles. En las texturas y en cada combinación.", "Del universo del tejido a tus días, tus planes y tu forma de ser."];
+    private IEnumerable<CatalogProduct> FeaturedProducts => Products.Take(4);
+    private CatalogProduct? HeroProduct => FeaturedProducts.FirstOrDefault(x => x.Id == FeaturedId) ?? FeaturedProducts.FirstOrDefault();
+    private int FeaturedIndex => Math.Max(0, FeaturedProducts.ToList().FindIndex(x => x.Id == HeroProduct?.Id));
+    private string FeaturedPosition(CatalogProduct product)
+    {
+        var pieces = FeaturedProducts.ToList();
+        var offset = (pieces.FindIndex(x => x.Id == product.Id) - FeaturedIndex + pieces.Count) % pieces.Count;
+        return offset == 0 ? "is-current" : offset == 1 ? "is-next" : offset == pieces.Count - 1 ? "is-previous" : "is-away";
+    }
+    [JSInvokable]
+    public void MoveFeatured(int direction)
+    {
+        var pieces = FeaturedProducts.ToList();
+        if (pieces.Count < 2) return;
+        FeaturedId = pieces[(FeaturedIndex + Math.Sign(direction) + pieces.Count) % pieces.Count].Id;
+        StateHasChanged();
+    }
     private CustomerOrderRequest Customer = new();
     private decimal CompletedTotal;
     private int CompletedCount;
@@ -230,9 +314,11 @@
     {
         if (firstRender)
         {
-            DialogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./storefront.js");
+            DialogModule = await JS.InvokeAsync<IJSObjectReference>("import", "./storefront.js?v=showcase-20261205");
             SelfReference = DotNetObjectReference.Create(this);
+            await DialogModule.InvokeVoidAsync("initializeStory");
         }
+        if (DialogModule is not null) await DialogModule.InvokeVoidAsync("initializeShowcase", SelfReference);
         if (DialogPending && DialogModule is not null)
         {
             DialogPending = false;
@@ -242,7 +328,7 @@
 
     private void SetOverlay(string value) { Overlay = value; ToastVisible = false; DialogPending = true; CheckoutError = ""; }
     private void OpenCart() => SetOverlay("cart");
-    private void OpenProduct(CatalogProduct product) { SelectedProduct = product; SetOverlay("product"); }
+    private void OpenProduct(CatalogProduct product) { SelectedProduct = product; DetailZoom = false; SetOverlay("product"); }
     private void AddAndOpenCart(CatalogProduct product) { AddToCart(product); OpenCart(); }
     private void AddToCart(CatalogProduct product)
     {
@@ -296,6 +382,8 @@
         if (DialogModule is not null)
         {
             await DialogModule.InvokeVoidAsync("closeDialog");
+            await DialogModule.InvokeVoidAsync("disposeStory");
+            await DialogModule.InvokeVoidAsync("disposeShowcase");
             await DialogModule.DisposeAsync();
         }
         SelfReference?.Dispose();
