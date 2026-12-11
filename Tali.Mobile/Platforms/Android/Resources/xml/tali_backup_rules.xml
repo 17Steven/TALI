@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+  <exclude domain="file" path="sync-mode.json" />
+  <exclude domain="file" path="sync-mode.json.new" />
   <exclude domain="sharedpref" path="com.tali.crochetstudio.microsoft.maui.essentials.preferences.xml" />
 </full-backup-content>

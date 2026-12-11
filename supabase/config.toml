@@ -1,0 +1,9 @@
+[functions.wompi-checkout]
+verify_jwt = false
+
+[functions.wompi-webhook]
+verify_jwt = false
+
+[functions.user-admin]
+# The handler validates the user with Auth before every privileged operation.
+verify_jwt = false

@@ -158,11 +158,18 @@ public sealed partial class MainPage
     private View UsersView()
     {
         var root = new VerticalStackLayout { Spacing = 10 };
-        root.Add(SectionIntro("Usuarios", "Consulta los integrantes y sus roles en tu negocio."));
-        foreach (var user in PagedRecords(root, "users", Data.Usuarios.Where(x => !x.DeletedAtUtc.HasValue).OrderBy(x => x.Nombre).ThenBy(x => x.Id),
-            x => $"{x.Id} {x.Nombre} {x.Email}", category: x => x.Rol, categoryLabel: "Rol"))
-            root.Add(Card(new VerticalStackLayout { Spacing = 5, Children = { H2(user.Nombre), P(user.Email), StatusPill(user.Rol) } }));
+        if (_authSession.AccessRole != "admin")
+        { root.Add(SectionIntro("Usuarios", "Solo un administrador puede gestionar el acceso al negocio.")); return root; }
+        root.Add(SectionIntro("Acceso al negocio", "Administrador: equipo y negocio. Operador: ventas y finanzas. Consulta: solo lectura."));
+        root.Add(PrimaryButton("Crear usuario", CreateTeamUserAsync));
+        root.Add(SoftButton("Actualizar equipo", RefreshTeamAsync));
+        if (_teamMembers.Count == 0) root.Add(P("Pulsa Actualizar equipo para consultar las cuentas del servidor. Esta operación requiere conexión."));
+        foreach (var member in PagedRecords(root, "users", _teamMembers.OrderBy(x => x.Name),
+            x => x.Name + " " + x.Email, category: x => RoleName(x.Role), categoryLabel: "Rol"))
+            root.Add(Card(new VerticalStackLayout { Spacing = 8, Children = { H2(member.Name), P(member.Email),
+                StatusPill(RoleName(member.Role) + (member.Active ? " · Activo" : " · Desactivado")), OutlineButton("Cambiar acceso", () => EditTeamAccessAsync(member)) } }));
         return FinishRecordList(root, "users");
+
     }
 
     private View OrderPaymentsView()

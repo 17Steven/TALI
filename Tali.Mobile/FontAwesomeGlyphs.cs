@@ -3,6 +3,9 @@ namespace Tali.Mobile;
 internal static class FontAwesomeGlyphs
 {
     public const string ChartColumn = "\uf080";
+    public const string TemperatureHalf = "\uf2c9";
+    public const string ChevronLeft = "\uf053";
+    public const string ChevronRight = "\uf054";
     public const string Box = "\uf466";
     public const string Calculator = "\uf1ec";
     public const string Wallet = "\uf555";

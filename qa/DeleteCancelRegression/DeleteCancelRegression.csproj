@@ -7,15 +7,21 @@
     <DefineConstants Condition="'$(DomainOnly)' == 'true'">$(DefineConstants);DOMAIN_ONLY</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Tali.Mobile/Models/FinancialReport.cs" Link="FinancialReport.cs" />
     <Compile Include="../../Tali.Mobile/Models/TaliModels.cs" Link="TaliModels.cs" />
     <Compile Include="../../Tali.Mobile/Models/PayableModels.cs" Link="PayableModels.cs" />
     <Compile Include="../../Tali.Mobile/Models/RecordListState.cs" Link="RecordListState.cs" />
     <Compile Include="../../Tali.Mobile/Models/NavigationViewport.cs" Link="NavigationViewport.cs" />
     <Compile Include="../../Tali.Mobile/Models/CustomerMessages.cs" Link="CustomerMessages.cs" />
     <Compile Include="../../Tali.Mobile/Models/AuthDiagnostic.cs" Link="AuthDiagnostic.cs" />
+    <Compile Include="../../Tali.Mobile/Services/TaliStore.FinanceUpgrade.cs" />
     <Compile Include="../../Tali.Mobile/Services/TaliStore.Payables.cs" Link="TaliStore.Payables.cs" />
     <Compile Include="../../Tali.Mobile/Services/TaliSupabaseSyncService.Payables.cs" Link="TaliSupabaseSyncService.Payables.cs" />
     <Compile Include="../../Tali.Mobile/Services/TaliStore.cs" Link="TaliStore.cs" />
+    <Compile Include="../../Tali.Mobile/Services/TaliStore.Backup.cs" Link="TaliStore.Backup.cs" />
+    <Compile Include="../../Tali.Mobile/Services/TaliStore.Migration.cs" Link="TaliStore.Migration.cs" />
+    <Compile Include="../../Tali.Mobile/Services/TaliRealtimeListener.cs" Link="TaliRealtimeListener.cs" />
+    <Compile Include="../../Tali.Mobile/Services/TaliSupabaseSyncService.Migration.cs" Link="TaliSupabaseSyncService.Migration.cs" />
     <Compile Include="../../Tali.Mobile/Services/TaliSupabaseSyncService.cs" Link="TaliSupabaseSyncService.cs" />
     <PackageReference Include="sqlite-net-pcl" Version="1.11.285" Condition="'$(DomainOnly)' != 'true'" />
     <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.3" Condition="'$(DomainOnly)' != 'true'" />

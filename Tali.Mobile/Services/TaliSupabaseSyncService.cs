@@ -8,6 +8,8 @@ namespace Tali.Mobile.Services;
 
 public interface ITaliCloudSyncService
 {
+    Task<TaliCloudReviewResult> ReviewCloudAsync(TaliStore store, CancellationToken cancellationToken = default)
+        => Task.FromException<TaliCloudReviewResult>(new NotSupportedException("La revisión de nube no está disponible en este entorno."));
     Task<TaliCloudSyncResult> SyncAsync(TaliStore store, CancellationToken cancellationToken = default);
     Task<TaliCloudSyncResult> SyncSolicitudesAsync(TaliStore store, CancellationToken cancellationToken = default);
     Task<TaliCloudSyncResult> UploadPackagedBackupMovementsAsync(TaliStore store, CancellationToken cancellationToken = default);
@@ -25,6 +27,7 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
 
     public async Task<TaliCloudSyncResult> UploadPackagedBackupMovementsAsync(TaliStore store, CancellationToken cancellationToken = default)
     {
+        if (store.CloudSyncPaused) return PausedResult();
         if (!store.CloudSyncConfigured ||
             !store.Data.Config.SupabaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
             !Guid.TryParse(store.Data.Config.NegocioSyncId, out var businessId))
@@ -108,7 +111,7 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
             Fecha = x.Fecha.Date,
             PedidoId = x.PedidoId.HasValue ? orderIdsByLocalId[x.PedidoId.Value] : null,
             PedidoLocalId = x.PedidoId,
-            Descripcion = x.Descripcion,
+            ExtraJson = _financeSchema ? x.ExtraJson : null, Descripcion = x.Descripcion,
             UpdatedAt = x.UpdatedAtUtc,
             DeletedAt = x.DeletedAtUtc
         }).ToList();
@@ -138,6 +141,7 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
 
     public async Task<TaliCloudSyncResult> SyncAsync(TaliStore store, CancellationToken cancellationToken = default)
     {
+        if (store.CloudSyncPaused) return PausedResult();
         if (!store.CloudSyncConfigured)
         {
             return new TaliCloudSyncResult
@@ -163,9 +167,12 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
 
         try
         {
+            stage = "validar actualización financiera";
             stage = "validar actualización de movimientos";
             var supportsMovementState = await SupportsMovementStateAsync(store, accessToken, cancellationToken);
             var supportsPayables = supportsMovementState && await SupportsPayablesAsync(store, accessToken, cancellationToken);
+            _financeSchema = supportsPayables && await SupportsFinanceSchemaAsync(store, accessToken, cancellationToken);
+            if (!_financeSchema && (store.Data.Movimientos.Any(x => x.ExtraJson.Length > 0) || store.Data.Proveedores.Any(x => x.ExtraJson.Length > 0) || store.Data.CuentasPorPagar.Any(x => x.ExtraJson.Length > 0))) throw new InvalidOperationException("Falta finance-upgrade.sql en el servidor; los nuevos datos se conservan localmente.");
             string? payableWarning = null;
             stage = "negocio/configuración";
             await DownloadNegocioAsync(store, accessToken, progress, syncedAtUtc, cancellationToken);
@@ -348,7 +355,8 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
         var remote = rows.FirstOrDefault();
         if (remote is null) return;
 
-        if (!ShouldApplyRemote(store.Data.Config, remote.UpdatedAt.UtcDateTime))
+        // A fresh install must adopt the business configuration, never upload its defaults over it.
+        if (store.Data.Config.LastSyncedAtUtc.HasValue && !ShouldApplyRemote(store.Data.Config, remote.UpdatedAt.UtcDateTime))
         {
             progress.SkippedLocalNewerRecords++;
             return;
@@ -773,7 +781,7 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
                     Monto = row.Monto,
                     Fecha = row.Fecha.Date,
                     PedidoId = ResolveOptionalLocalId(store.Data.Pedidos, row.PedidoId, row.PedidoLocalId, x => x.Id),
-                    Descripcion = row.Descripcion,
+                    ExtraJson = row.ExtraJson ?? "", Descripcion = row.Descripcion,
                     CuentaPorPagarId = ResolvePayableLocalId(store, row.CuentaPorPagarId),
                     UpdatedAtUtc = row.UpdatedAt.UtcDateTime,
                     DeletedAtUtc = row.DeletedAt?.UtcDateTime,
@@ -800,7 +808,7 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
             current.Monto = row.Monto;
             current.Fecha = row.Fecha.Date;
             current.PedidoId = ResolveOptionalLocalId(store.Data.Pedidos, row.PedidoId, row.PedidoLocalId, x => x.Id);
-            current.Descripcion = row.Descripcion;
+            current.ExtraJson = row.ExtraJson ?? current.ExtraJson; current.Descripcion = row.Descripcion;
             current.CuentaPorPagarId = ResolvePayableLocalId(store, row.CuentaPorPagarId) ?? current.CuentaPorPagarId;
             ApplySync(current, row, syncedAtUtc);
             progress.DownloadedRecords++;
@@ -855,6 +863,8 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
 
     private async Task UploadRowsAsync<TPayload>(TaliStore store, string accessToken, string tableName, IReadOnlyList<TPayload> rows, SyncProgress progress, DateTime syncedAtUtc, IEnumerable<SyncTrackedModel> localRecords, CancellationToken cancellationToken)
     {
+        if (authSession.AccessRole is not ("admin" or "operator")) return;
+        if (tableName is "usuarios" or "negocios" && authSession.AccessRole != "admin") return;
         if (rows.Count == 0) return;
 
         var uploadedVersions = localRecords.Where(NeedsUpload).Select(x => (Record: x, Version: x.UpdatedAtUtc)).ToList();
@@ -897,8 +907,10 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
         return new Uri($"{baseUrl}/rest/v1/{relativePath}");
     }
 
-    private static HttpRequestMessage CreateRequest(TaliStore store, string accessToken, HttpMethod method, Uri endpoint, object? body = null, string prefer = "return=minimal")
+    private static HttpRequestMessage CreateRequest(TaliStore store, string accessToken, HttpMethod method, Uri endpoint, object? body = null, string prefer = "return=minimal", bool pausedReadOnly = false)
     {
+        if (store.CloudSyncPaused && !(pausedReadOnly && method == HttpMethod.Get))
+            throw new InvalidOperationException("La sincronización permanece en pausa durante la migración.");
         var message = new HttpRequestMessage(method, endpoint);
         var apiKey = store.Data.Config.SupabaseAnonKey.Trim();
         message.Headers.Add("apikey", apiKey);
@@ -1053,7 +1065,7 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
                     Monto = backupMovement.Monto,
                     Fecha = backupMovement.Fecha,
                     PedidoId = backupMovement.PedidoId,
-                    Descripcion = backupMovement.Descripcion,
+                    ExtraJson = backupMovement.ExtraJson, Descripcion = backupMovement.Descripcion,
                     SyncId = string.IsNullOrWhiteSpace(registered.Id) ? backupMovement.SyncId : registered.Id,
                     UpdatedAtUtc = registered.UpdatedAt?.UtcDateTime ?? backupMovement.UpdatedAtUtc,
                     DeletedAtUtc = registered.DeletedAt?.UtcDateTime ?? backupMovement.DeletedAtUtc,
@@ -1100,6 +1112,7 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
     {
         public string Id { get; set; } = "";
         public string NegocioId { get; set; } = "";
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? LocalId { get; set; }
         public DateTimeOffset UpdatedAt { get; set; }
         public DateTimeOffset? DeletedAt { get; set; }
@@ -1220,6 +1233,9 @@ public sealed partial class TaliSupabaseSyncService(HttpClient httpClient, ISupa
 
     private sealed class MovimientoRow : BusinessRow
     {
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? ExtraJson { get; set; }
+
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? CuentaPorPagarId { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -275,7 +275,7 @@ revoke all on solicitudes_pedido from anon, authenticated;
 revoke all on solicitud_pedido_items from anon, authenticated;
 revoke all on movimientos_financieros from anon, authenticated;
 
-grant select on productos to anon;
+grant select (id, negocio_id, nombre, categoria, precio_sugerido, precio_mayorista, foto_url, activo, deleted_at) on productos to anon;
 grant insert on solicitudes_pedido to anon;
 grant insert on solicitud_pedido_items to anon;
 
@@ -400,6 +400,7 @@ to authenticated
 with check (
     negocio_id = public.tali_configured_negocio_id()
     and auth.role() = 'authenticated'
+    and public.tali_authenticated_private_access(negocio_id)
     and coalesce(auth.jwt() ->> 'email', '') <> ''
     and lower(email) = lower(auth.jwt() ->> 'email')
 );

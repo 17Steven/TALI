@@ -6,8 +6,14 @@
 @inject ICatalogService CatalogService
 @inject StorefrontState Cart
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <PageTitle>TALI | Tejidos que cuentan historias</PageTitle>
+
+@if (!CatalogService.IsDemo && Navigation.Uri.Contains("payment_return=1", StringComparison.Ordinal))
+{
+    <div class="notice" role="status">Recibimos tu regreso de Wompi. El pago se confirma con la pasarela; regresar a esta página no significa que esté aprobado. Conserva tu comprobante.</div>
+}
 
 <div id="store-content">
     <a class="skip-link" href="#catalog">Saltar al catálogo</a>
@@ -357,6 +363,11 @@
         {
             CompletedTotal = Cart.Total; CompletedCount = Cart.Count;
             await CatalogService.SubmitOrderAsync(Customer, Cart.Items);
+            if (CatalogService.CheckoutUrl is string checkoutUrl)
+            {
+                Navigation.NavigateTo(checkoutUrl, forceLoad: true);
+                return;
+            }
             Cart.Clear(); Customer = new(); SetOverlay("confirmation");
             Announcement = CatalogService.IsDemo ? "Prueba completada. No se creó un pedido real." : "Solicitud enviada.";
         }

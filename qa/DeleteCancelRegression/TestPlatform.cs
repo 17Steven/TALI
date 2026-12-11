@@ -12,6 +12,7 @@ public static class FileSystem
 
 public interface ISupabaseAuthSessionService
 {
+    string AccessRole => "admin";
     Task<string> GetValidAccessTokenAsync(Tali.Mobile.Models.TaliConfig config, CancellationToken cancellationToken = default);
 }
 

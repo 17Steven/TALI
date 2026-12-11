@@ -15,8 +15,9 @@ if (mode == "Demo")
 }
 else if (mode == "Production")
 {
-    builder.Services.AddScoped(_ => new HttpClient());
-    builder.Services.AddScoped<ICatalogService, SupabaseCatalogService>();
+    builder.Services.AddScoped<ICatalogService>(_ => new SupabaseCatalogService(
+        new HttpClient { Timeout = TimeSpan.FromSeconds(45) },
+        builder.Configuration["Storefront:SupabaseUrl"], builder.Configuration["Storefront:PublicKey"]));
 }
 else
 {

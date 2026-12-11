@@ -29,6 +29,12 @@ public sealed class App : Application
         _mainPage.ResumeAutomaticSync();
     }
 
+    protected override void OnSleep()
+    {
+        _mainPage.SuspendAutomaticSync();
+        base.OnSleep();
+    }
+
     protected override Window CreateWindow(IActivationState? activationState)
     {
         NavigationPage? navigation = null;

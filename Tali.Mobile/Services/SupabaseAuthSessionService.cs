@@ -8,6 +8,7 @@ namespace Tali.Mobile.Services;
 
 public interface ISupabaseAuthSessionService
 {
+    string AccessRole => "";
     Task<SupabaseAuthSessionState> GetSessionStateAsync();
     Task<SupabaseAuthSessionState> SignInAsync(TaliConfig config, string email, string password, CancellationToken cancellationToken = default);
     Task<SupabaseAuthSessionState> RefreshSessionAsync(TaliConfig config, CancellationToken cancellationToken = default);
@@ -29,6 +30,26 @@ public sealed record SupabaseAuthSessionState(
 
 public sealed class SupabaseAuthSessionService(HttpClient httpClient) : ISupabaseAuthSessionService
 {
+    public string AccessRole { get; private set; } = "";
+
+    private async Task VerifyMembershipAsync(TaliConfig config, string token, CancellationToken cancellationToken)
+    {
+        AccessRole = "";
+        using var request = new HttpRequestMessage(HttpMethod.Post, config.SupabaseUrl.TrimEnd('/') + "/rest/v1/rpc/tali_current_access");
+        request.Headers.Add("apikey", config.SupabaseAnonKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new StringContent(JsonSerializer.Serialize(new { business = config.NegocioSyncId }), Encoding.UTF8, "application/json");
+        using var timeout = CreateRequestTimeout(cancellationToken);
+        using var response = await httpClient.SendAsync(request, timeout.Token);
+        if (response.IsSuccessStatusCode)
+        {
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+            if (json.RootElement.TryGetProperty("role", out var role) && role.GetString() is "admin" or "operator" or "viewer")
+            { AccessRole = role.GetString()!; return; }
+        }
+        ClearSession();
+        throw new InvalidOperationException("Tu cuenta no tiene acceso activo a este negocio o el servidor aún no tiene configurados los permisos.");
+    }
     private const string AccessTokenKey = "tali.supabase.auth.access_token.v1";
     private const string RefreshTokenKey = "tali.supabase.auth.refresh_token.v1";
     private const string EmailKey = "tali.supabase.auth.email.v1";
@@ -88,6 +109,7 @@ public sealed class SupabaseAuthSessionService(HttpClient httpClient) : ISupabas
         try { session = await ReadSessionResponseAsync(response); }
         catch (Exception) { throw new AuthFailureException(new(AuthStage.Response, AuthFailureCategory.InvalidResponse, config, (int)response.StatusCode, reference: ReadRequestId(response))); }
 
+        await VerifyMembershipAsync(config, session.AccessToken!, cancellationToken);
         try { await SaveSessionAsync(session); }
         catch (Exception error) { throw new AuthFailureException(AuthDiagnostic.FromException(error, AuthStage.SecureStorage, config)); }
 
@@ -149,6 +171,7 @@ public sealed class SupabaseAuthSessionService(HttpClient httpClient) : ISupabas
             && !string.IsNullOrWhiteSpace(refreshToken)
             && (!expiresAt.HasValue || expiresAt.Value > DateTimeOffset.UtcNow.Add(RefreshSkew)))
         {
+            await VerifyMembershipAsync(config, accessToken, cancellationToken);
             return accessToken;
         }
 
@@ -168,6 +191,7 @@ public sealed class SupabaseAuthSessionService(HttpClient httpClient) : ISupabas
 
     public async Task SignOutAsync(TaliConfig config, CancellationToken cancellationToken = default)
     {
+        AccessRole = "";
         try
         {
             var accessToken = await SecureStorage.Default.GetAsync(AccessTokenKey);

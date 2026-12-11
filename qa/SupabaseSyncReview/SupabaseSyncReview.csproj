@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework><OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui><SingleProject>true</SingleProject><RootNamespace>Tali.Mobile</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <ApplicationTitle>TALI NUBE PRUEBAS</ApplicationTitle><ApplicationId>com.tali.synctest</ApplicationId>
+    <ApplicationDisplayVersion>1.16-test</ApplicationDisplayVersion><ApplicationVersion>2</ApplicationVersion>
+    <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion><RuntimeIdentifier>android-x64</RuntimeIdentifier>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Tali.Mobile/*.cs" Exclude="../../Tali.Mobile/MauiProgram.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../Tali.Mobile/Models/*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../../Tali.Mobile/Components/*.cs" Link="Components/%(Filename)%(Extension)" />
+    <Compile Include="../../Tali.Mobile/Services/*.cs" Link="Services/%(Filename)%(Extension)" />
+    <Compile Include="../../Tali.Mobile/Platforms/Android/*.cs" Link="Platforms/Android/%(Filename)%(Extension)" />
+    <MauiIcon Include="../../Tali.Mobile/Resources/AppIcon/appicon.svg" ForegroundFile="../../Tali.Mobile/Resources/AppIcon/tali_launcher_icon_v2_safe.png" Color="#FFFFFF" BaseSize="512,512" />
+    <MauiSplashScreen Include="../../Tali.Mobile/Resources/Splash/tali_startup.png" Color="#F5F9FD" BaseSize="320,320" />
+    <MauiImage Include="../../Tali.Mobile/Resources/Images/tali_brand_logo_v2_ui.png" />
+    <MauiImage Include="../../Tali.Mobile/Resources/Images/tali_loader_logo.png" />
+    <MauiImage Include="../../Tali.Mobile/Resources/Images/tali_login_yarn.png" />
+    <MauiFont Include="../../Tali.Mobile/Resources/Fonts/fa-solid-900.ttf" Alias="FontAwesomeSolid" />
+    <EmbeddedResource Include="../../artifacts/supabase-test-20261209/environment.json" LogicalName="Tali.SandboxEnvironment" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.20" />
+    <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
+  </ItemGroup>
+</Project>

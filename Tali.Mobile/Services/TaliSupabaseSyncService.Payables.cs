@@ -6,6 +6,17 @@ namespace Tali.Mobile.Services;
 
 public sealed partial class TaliSupabaseSyncService
 {
+    private bool _financeSchema;
+    private async Task<bool> SupportsFinanceSchemaAsync(TaliStore store, string token, CancellationToken cancellationToken)
+    {
+        foreach (var table in new[] { "proveedores", "cuentas_por_pagar", "movimientos_financieros" })
+        {
+            using var request = CreateRequest(store, token, HttpMethod.Get, BuildRestEndpoint(store, $"{table}?select=extra_json&limit=0"));
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode) return false;
+        }
+        return true;
+    }
     private static bool HasPendingPayables(TaliStore store)
         => store.Data.Proveedores.Any(NeedsUpload) || store.Data.CuentasPorPagar.Any(NeedsUpload) ||
             store.Data.Movimientos.Any(x => x.CuentaPorPagarId.HasValue && NeedsUpload(x));
@@ -36,13 +47,13 @@ public sealed partial class TaliSupabaseSyncService
                 var current = store.Data.Proveedores.FirstOrDefault(x => SameId(x.SyncId, row.Id));
                 if (current is null) { current = new Proveedor { Id = store.NextId(store.Data.Proveedores, x => x.Id), SyncId = row.Id }; store.Data.Proveedores.Add(current); }
                 else if (NeedsUpload(current) || (current.DeletedAtUtc.HasValue && !row.DeletedAt.HasValue)) { progress.SkippedLocalNewerRecords++; continue; }
-                current.Nombre = row.Nombre; current.Telefono = row.Telefono; current.Notas = row.Notas; current.Activo = row.Activo;
+                current.ExtraJson = row.ExtraJson ?? current.ExtraJson; current.Nombre = row.Nombre; current.Telefono = row.Telefono; current.Notas = row.Notas; current.Activo = row.Activo;
                 ApplySync(current, row, syncedAt); progress.DownloadedRecords++;
             }
             var pendingSuppliers = Pending(store.Data.Proveedores).ToList();
             await UploadRowsAsync(store, token, "proveedores", pendingSuppliers.Select(x => new SupplierRow
             { Id = x.SyncId, NegocioId = store.Data.Config.NegocioSyncId, LocalId = null, Nombre = x.Nombre, Telefono = x.Telefono,
-                Notas = x.Notas, Activo = x.Activo, UpdatedAt = x.UpdatedAtUtc, DeletedAt = x.DeletedAtUtc }).ToList(), progress, syncedAt, pendingSuppliers, cancellationToken);
+                ExtraJson = _financeSchema ? x.ExtraJson : null, Notas = x.Notas, Activo = x.Activo, UpdatedAt = x.UpdatedAtUtc, DeletedAt = x.DeletedAtUtc }).ToList(), progress, syncedAt, pendingSuppliers, cancellationToken);
 
             var accounts = await DownloadBusinessRowsAsync<PayableRow>(store, token, "cuentas_por_pagar", "recibir cuentas por pagar", cancellationToken);
             foreach (var row in accounts)
@@ -53,7 +64,7 @@ public sealed partial class TaliSupabaseSyncService
                 if (current is null) { current = new CuentaPorPagar { Id = store.NextId(store.Data.CuentasPorPagar, x => x.Id), SyncId = row.Id }; store.Data.CuentasPorPagar.Add(current); }
                 else if (NeedsUpload(current) || (current.DeletedAtUtc.HasValue && !row.DeletedAt.HasValue) || (current.Estado == "Cancelada" && row.Estado != "Cancelada"))
                 { progress.SkippedLocalNewerRecords++; continue; }
-                current.ProveedorId = supplier.Id; current.Referencia = row.Referencia; current.Concepto = row.Concepto; current.Categoria = row.Categoria;
+                current.ExtraJson = row.ExtraJson ?? current.ExtraJson; current.ProveedorId = supplier.Id; current.Referencia = row.Referencia; current.Concepto = row.Concepto; current.Categoria = row.Categoria;
                 current.Fecha = row.Fecha.Date; current.FechaVencimiento = row.FechaVencimiento.Date; current.Total = row.Total; current.Estado = row.Estado; current.Notas = row.Notas;
                 ApplySync(current, row, syncedAt); progress.DownloadedRecords++;
             }
@@ -97,11 +108,11 @@ public sealed partial class TaliSupabaseSyncService
         return null;
     }
 
-    private static Dictionary<string, object?> MovementPayload(TaliStore store, MovimientoFinanciero item, bool supportsState, bool supportsPayables)
+    private Dictionary<string, object?> MovementPayload(TaliStore store, MovimientoFinanciero item, bool supportsState, bool supportsPayables)
     {
         var row = new MovimientoRow
         {
-            Id = item.SyncId, NegocioId = store.Data.Config.NegocioSyncId, LocalId = item.CuentaPorPagarId.HasValue ? null : item.Id,
+            ExtraJson = _financeSchema ? item.ExtraJson : null, Id = item.SyncId, NegocioId = store.Data.Config.NegocioSyncId, LocalId = item.CuentaPorPagarId.HasValue ? null : item.Id,
             Tipo = item.Tipo, Estado = supportsState ? item.Estado : null, Categoria = item.Categoria, Monto = item.Monto, Fecha = item.Fecha.Date,
             PedidoId = item.PedidoId.HasValue ? FindSyncId(store.Data.Pedidos, item.PedidoId.Value) : null, PedidoLocalId = item.PedidoId,
             Descripcion = item.Descripcion, UpdatedAt = item.UpdatedAtUtc, DeletedAt = item.DeletedAtUtc
@@ -115,9 +126,9 @@ public sealed partial class TaliSupabaseSyncService
         return payload;
     }
 
-    private static PayableRow PayablePayload(TaliStore store, CuentaPorPagar item, string state) => new()
+    private PayableRow PayablePayload(TaliStore store, CuentaPorPagar item, string state) => new()
     {
-        Id = item.SyncId, NegocioId = store.Data.Config.NegocioSyncId, LocalId = null,
+        ExtraJson = _financeSchema ? item.ExtraJson : null, Id = item.SyncId, NegocioId = store.Data.Config.NegocioSyncId, LocalId = null,
         ProveedorId = store.Data.Proveedores.FirstOrDefault(x => x.Id == item.ProveedorId)?.SyncId
             ?? throw new InvalidOperationException("Falta el proveedor de una cuenta local."),
         Referencia = item.Referencia, Concepto = item.Concepto, Categoria = item.Categoria, Fecha = item.Fecha.Date,
@@ -130,6 +141,9 @@ public sealed partial class TaliSupabaseSyncService
 
     private sealed class SupplierRow : BusinessRow
     {
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? ExtraJson { get; set; }
+
         public string Nombre { get; set; } = "";
         public string Telefono { get; set; } = "";
         public string Notas { get; set; } = "";
@@ -137,6 +151,9 @@ public sealed partial class TaliSupabaseSyncService
     }
     private sealed class PayableRow : BusinessRow
     {
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? ExtraJson { get; set; }
+
         public string ProveedorId { get; set; } = "";
         public string Referencia { get; set; } = "";
         public string Concepto { get; set; } = "";

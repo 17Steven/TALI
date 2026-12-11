@@ -22,6 +22,7 @@ public sealed class CartItem
 
 public sealed class CustomerOrderRequest
 {
+    public string RequestToken { get; set; } = Guid.NewGuid().ToString("D");
     public string CustomerName { get; set; } = "";
     public string Phone { get; set; } = "";
     public string Email { get; set; } = "";

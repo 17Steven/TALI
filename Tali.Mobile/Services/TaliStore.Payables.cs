@@ -17,6 +17,7 @@ public sealed partial class TaliStore
     public string PayableStatus(CuentaPorPagar account)
     {
         if (account.Estado == "Cancelada") return "Cancelada";
+        if (FinanceDetails.Read(account.ExtraJson).Kind == "RecurringPeriod" && account.Total == 0) return "Completar importe";
         if (PayablePaid(account) > account.Total) return "Revisar sobrepago";
         if (PayableBalance(account) == 0) return "Pagada";
         if (account.FechaVencimiento.Date < DateTime.Today) return "Vencida";
@@ -51,6 +52,7 @@ public sealed partial class TaliStore
     {
         lock (_payableMutationLock)
         {
+            if (FinanceDetails.Read(account.ExtraJson).Kind == "Installment") return "Las cuotas calculadas conservan su desglose original. Cancela una cuota errónea y registra la corrección.";
             if (account.DeletedAtUtc.HasValue || account.Estado == "Cancelada" || (account.Id != 0 && !Data.CuentasPorPagar.Contains(account))) return "La cuenta ya no está disponible para cambios.";
             var supplier = Data.Proveedores.FirstOrDefault(x => x.Id == supplierId && !x.DeletedAtUtc.HasValue);
             if (supplier is null || (!supplier.Activo && (account.Id == 0 || supplierId != account.ProveedorId))) return "Selecciona un proveedor activo.";
@@ -126,9 +128,9 @@ public sealed partial class TaliStore
     private async Task LoadPayablesAsync()
     {
         Data.Proveedores = (await Database.Table<ProveedorEntity>().ToListAsync()).Select(x => CopySync(x, new Proveedor
-        { Id = x.Id, Nombre = x.Nombre, Telefono = x.Telefono, Notas = x.Notas, Activo = x.Activo })).ToList();
+        { ExtraJson = x.ExtraJson, Id = x.Id, Nombre = x.Nombre, Telefono = x.Telefono, Notas = x.Notas, Activo = x.Activo })).ToList();
         Data.CuentasPorPagar = (await Database.Table<CuentaPorPagarEntity>().ToListAsync()).Select(x => CopySync(x, new CuentaPorPagar
-        { Id = x.Id, ProveedorId = x.ProveedorId, Referencia = x.Referencia, Concepto = x.Concepto, Categoria = x.Categoria,
+        { ExtraJson = x.ExtraJson, Id = x.Id, ProveedorId = x.ProveedorId, Referencia = x.Referencia, Concepto = x.Concepto, Categoria = x.Categoria,
             Fecha = x.Fecha, FechaVencimiento = x.FechaVencimiento, Total = x.Total, Estado = x.Estado, Notas = x.Notas })).ToList();
     }
 
@@ -136,15 +138,17 @@ public sealed partial class TaliStore
     {
         connection.DeleteAll<CuentaPorPagarEntity>(); connection.DeleteAll<ProveedorEntity>();
         connection.InsertAll(Data.Proveedores.Select(x => CopySync(x, new ProveedorEntity
-        { Id = x.Id, Nombre = x.Nombre, Telefono = x.Telefono, Notas = x.Notas, Activo = x.Activo })));
+        { ExtraJson = x.ExtraJson, Id = x.Id, Nombre = x.Nombre, Telefono = x.Telefono, Notas = x.Notas, Activo = x.Activo })));
         connection.InsertAll(Data.CuentasPorPagar.Select(x => CopySync(x, new CuentaPorPagarEntity
-        { Id = x.Id, ProveedorId = x.ProveedorId, Referencia = x.Referencia, Concepto = x.Concepto, Categoria = x.Categoria,
+        { ExtraJson = x.ExtraJson, Id = x.Id, ProveedorId = x.ProveedorId, Referencia = x.Referencia, Concepto = x.Concepto, Categoria = x.Categoria,
             Fecha = x.Fecha, FechaVencimiento = x.FechaVencimiento, Total = x.Total, Estado = x.Estado, Notas = x.Notas })));
     }
 
     [Table("proveedores")]
     private sealed class ProveedorEntity : SyncTrackedEntity
     {
+    public string ExtraJson { get; set; } = "";
+
         [PrimaryKey] public int Id { get; set; }
         public string Nombre { get; set; } = "";
         public string Telefono { get; set; } = "";
@@ -154,6 +158,8 @@ public sealed partial class TaliStore
     [Table("cuentas_por_pagar")]
     private sealed class CuentaPorPagarEntity : SyncTrackedEntity
     {
+    public string ExtraJson { get; set; } = "";
+
         [PrimaryKey] public int Id { get; set; }
         public int ProveedorId { get; set; }
         public string Referencia { get; set; } = "";

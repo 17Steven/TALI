@@ -34,8 +34,8 @@ namespace Tali.Mobile;
     private DateTime? _lastAutoSyncAttemptUtc;
     private string _lastAutoSyncMessage = "Tus cambios se enviarán automáticamente cuando haya conexión.";
     private SupabaseAuthSessionState _cloudSession = SupabaseAuthSessionState.SignedOut;
-    private const int AutoSyncIntervalMinutes = 2;
-    private static readonly TimeSpan AutoSyncThrottle = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan AutoSyncInterval = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan AutoSyncThrottle = TimeSpan.FromSeconds(2);
     private readonly List<TabRegistration> _tabs = [];
     private Label _pageTitle = new();
     private Label _businessCaption = new();
@@ -75,6 +75,7 @@ namespace Tali.Mobile;
         try
         {
             await _store.LoadAsync();
+            await _store.ActivateAuthenticatedSyncAsync(_authSession);
             await RefreshCloudSessionStateAsync();
             BuildShell();
             StartAutomaticSync();
@@ -133,6 +134,7 @@ namespace Tali.Mobile;
     private async Task RefreshContentAsync(string? target = null, bool resetScroll = false)
     {
         if (target is not null) { _view = target; _listFilterDirty = false; _listFilterFocused = false; }
+        if (_view == "Usuarios" && _authSession.AccessRole != "admin") _view = "Reportes";
         _quickMenuOpen = false;
         UpdateChrome();
         await RefreshCloudSessionStateAsync();
@@ -196,6 +198,7 @@ namespace Tali.Mobile;
     private View CurrentView() => _view switch
     {
         "Reportes" => ReportesView(),
+        "Termómetro" => FinancialReportView(),
         "Pedidos" => PedidosView(),
         "Cotizador" => PresupuestosView(),
         "Finanzas" => FinanzasView(),
@@ -206,6 +209,8 @@ namespace Tali.Mobile;
         "Cuentas por pagar" => PayablesView(),
         "Cuenta por pagar" => PayableDetailsView(),
         "Proveedores" => SuppliersView(),
+        "Tarjetas" => FinanceAccountsView("Card"),
+        "Gastos recurrentes" => FinanceAccountsView("Recurring"),
         "Solicitudes" => SolicitudesView(),
         _ => ConfigView()
     };
@@ -258,6 +263,7 @@ namespace Tali.Mobile;
         var items = new (string Label, string Icon)[]
         {
             ("Reportes", FontAwesomeGlyphs.ChartColumn),
+            ("Termómetro", FontAwesomeGlyphs.TemperatureHalf),
             ("Cuentas por pagar", FontAwesomeGlyphs.Receipt),
             ("Pedidos", FontAwesomeGlyphs.Box),
             ("Cotizador", FontAwesomeGlyphs.Calculator),
@@ -410,48 +416,28 @@ namespace Tali.Mobile;
     private View ReportesView()
     {
         var metrics = Metrics();
-        var health = metrics.Ingresos == 0 ? 0 : Math.Clamp((double)((metrics.Ingresos - metrics.Egresos) / metrics.Ingresos), 0, 1);
+
         var root = new VerticalStackLayout { Spacing = 14 };
 
-        root.Add(Card(new VerticalStackLayout
+        root.Add(MonthlyFinancialCards());
+        root.Add(H2("Pendientes actuales"));
+        root.Add(P("Estos saldos corresponden al estado actual del negocio, sin filtro de período."));
+        root.Add(new Grid
         {
-            Spacing = 10,
-            Children =
-            {
-                new HorizontalStackLayout
-                {
-                    Spacing = 8,
-                    Children = { Icon(FontAwesomeGlyphs.ChartColumn, _primary, 20), H2("Termómetro de tu negocio") }
-                },
-                P("Cuánto dinero entra, cuánto sale y cuánto permanece disponible en tu negocio."),
-                new Grid
-                {
-                    ColumnDefinitions = Columns(GridLength.Star, GridLength.Star),
-                    ColumnSpacing = 10,
-                    Children =
-                    {
-                        SummaryValue("Saldo actual", Money(metrics.Saldo), _primary).Column(0),
-                        SummaryValue("Por cobrar", Money(metrics.PorCobrar), _secondary).Column(1)
-                    }
-                },
-                new Label { Text = "Salud financiera", TextColor = _muted, FontSize = 12, FontAttributes = FontAttributes.Bold },
-                new ProgressBar { Progress = health, ProgressColor = _secondary, BackgroundColor = _soft, HeightRequest = 8 }
-            }
-        }));
-
-        root.Add(Kpi("Por pagar", Money(_store.PayablesOutstanding), "Obligaciones con proveedores"));
+            ColumnDefinitions = Columns(GridLength.Star, GridLength.Star), ColumnSpacing = 10,
+            Children = { Kpi("Por cobrar", Money(metrics.PorCobrar), "Pedidos pendientes").Column(0),
+                Kpi("Por pagar", Money(_store.PayablesOutstanding), "Obligaciones con proveedores").Column(1) }
+        });
         root.Add(new Grid
         {
             ColumnDefinitions = Columns(GridLength.Star, GridLength.Star),
-            RowDefinitions = Rows(GridLength.Auto, GridLength.Auto),
+            RowDefinitions = Rows(GridLength.Auto),
             ColumnSpacing = 10,
             RowSpacing = 10,
             Children =
             {
-                Kpi("Ingresos", Money(metrics.Ingresos), "Registrados").Column(0).Row(0),
-                Kpi("Egresos", Money(metrics.Egresos), "Registrados").Column(1).Row(0),
-                Kpi("Pedidos activos", metrics.PedidosActivos.ToString(), "En proceso").Column(0).Row(1),
-                Kpi("Margen promedio", $"{metrics.MargenPromedio:0}%", "Entregados").Column(1).Row(1)
+                Kpi("Pedidos activos", metrics.PedidosActivos.ToString(), "En proceso").Column(0).Row(0),
+                Kpi("Margen promedio", $"{metrics.MargenPromedio:0}%", "Entregados").Column(1).Row(0)
             }
         });
 
@@ -684,6 +670,7 @@ namespace Tali.Mobile;
                         P("Guarda una copia de tus registros para proteger tu información."),
                         P("La app sigue funcionando sin internet. Al desinstalarla se eliminan sus datos; crea respaldos periódicos."),
                         SoftButton("Crear y compartir respaldo", async () => await ShareBackupAsync()),
+                        SoftButton("Recuperar registros de un respaldo", async () => await RestoreBackupAsync()),
                         OutlineButton("Borrar todos los datos", async () =>
                         {
                             if (await ShowTaliAlertAsync("Confirmar", "Se eliminarán productos, clientes, cotizaciones, pedidos y movimientos de este celular. ¿Deseas continuar?", "Borrar", "Cancelar"))
@@ -714,9 +701,12 @@ namespace Tali.Mobile;
     private async Task OpenMoreAsync()
     {
         await SetQuickMenuAsync(false);
-        var action = await ShowTaliActionSheetAsync("Más opciones", "Cancelar", null, "Clientes", "Usuarios", "Solicitudes", "Configuración", "Crear respaldo");
+        string[] options = _authSession.AccessRole == "admin"
+            ? ["Clientes", "Usuarios", "Solicitudes", "Configuración", "Crear respaldo"]
+            : ["Clientes", "Solicitudes", "Configuración", "Crear respaldo"];
+        var action = await ShowTaliActionSheetAsync("Más opciones", "Cancelar", null, options);
         if (action == "Clientes") await RefreshContentAsync("Clientes", resetScroll: true);
-        if (action == "Usuarios") await RefreshContentAsync("Usuarios", resetScroll: true);
+        if (action == "Usuarios" && _authSession.AccessRole == "admin") await RefreshContentAsync("Usuarios", resetScroll: true);
         if (action == "Solicitudes") await RefreshContentAsync("Solicitudes", resetScroll: true);
         if (action == "Configuración") await RefreshContentAsync("Config.", resetScroll: true);
         if (action == "Crear respaldo") await ShareBackupAsync();
@@ -729,8 +719,16 @@ namespace Tali.Mobile;
         var signedIn = _cloudSession.IsSignedIn && _cloudSession.HasRefreshToken;
         var stack = new VerticalStackLayout { Spacing = 10 };
         stack.Add(H2("Tu información"));
-        stack.Add(StatusPill(signedIn ? "Sesión activa" : "Inicia sesión para actualizar"));
+        stack.Add(StatusPill(signedIn ? "Sincronización automática" : "Inicia sesión para actualizar"));
         stack.Add(P(signedIn ? $"Cuenta: {_cloudSession.Email}" : "Ingresa nuevamente para mantener tu información actualizada."));
+        if (_store.CloudSyncPaused)
+        {
+            stack.Add(P("Sincronización en pausa. Los datos se guardan solo en este celular; revisa el modo de migración antes de activar la nube."));
+            stack.Add(signedIn
+                ? OutlineButton("Cerrar sesión", async () => await SignOutCloudAsync())
+                : PrimaryButton("Iniciar sesión", async () => await SignInCloudAsync()));
+            return Card(stack);
+        }
         stack.Add(P(sync.PendingUploadCount == 0 ? "No tienes cambios pendientes de envío." : $"{sync.PendingUploadCount} cambio(s) pendiente(s) de envío. Mantén la conexión para compartirlos con tu equipo."));
         if (sync.LastSyncedAtUtc.HasValue) stack.Add(P($"Última actualización: {sync.LastSyncedAtUtc.Value.ToLocalTime():dd/MM/yyyy HH:mm}"));
         stack.Add(P(_lastAutoSyncMessage));
@@ -832,6 +830,7 @@ namespace Tali.Mobile;
 
     private async Task<IReadOnlyDictionary<string, string>?> ShowFormAsync(TaliFormRequest request)
     {
+        if (_authSession.AccessRole == "viewer") return null;
         if (_quickMenuOpen)
             await SetQuickMenuAsync(false);
 
@@ -1243,6 +1242,9 @@ namespace Tali.Mobile;
 
     private async Task NewMovementAsync()
     {
+        var action = await ShowTaliActionSheetAsync("Registrar en Finanzas", "Volver", null, "Venta de producto", "Otro ingreso / egreso");
+        if (action == "Venta de producto") { await PayableWorkflowAsync(DirectSaleAsync); return; }
+        if (action != "Otro ingreso / egreso") return;
         var values = await ShowFormAsync(new TaliFormRequest
         {
             Title = "Registrar movimiento",
@@ -1270,11 +1272,15 @@ namespace Tali.Mobile;
     public async Task ActivateAfterLoginAsync()
     {
         if (!_loaded) return;
+        _teamMembers.Clear();
+        await _store.ActivateAuthenticatedSyncAsync(_authSession);
         await RefreshCloudSessionStateAsync();
         await RefreshContentAsync();
         StartAutomaticSync();
         QueueAutomaticSync("inicio de sesión", force: true);
     }
+
+    public void SuspendAutomaticSync() => StopAutomaticSync();
 
     private void StopAutomaticSync()
     {
@@ -1283,38 +1289,59 @@ namespace Tali.Mobile;
         _autoSyncTimerCts.Dispose();
         _autoSyncTimerCts = null;
     }
-    public void ResumeAutomaticSync()
+    public async void ResumeAutomaticSync()
     {
+        if (!_loaded || !IsVisible) return;
+        Content = new TaliLoadingView("Comprobando acceso…");
+        try
+        {
+            await _store.ActivateAuthenticatedSyncAsync(_authSession);
+            BuildShell();
+        }
+        catch
+        {
+            StopAutomaticSync();
+            _teamMembers.Clear();
+            if (ReturnToLoginAsync is not null) await ReturnToLoginAsync();
+            return;
+        }
         StartAutomaticSync();
         QueueAutomaticSync("regreso a la app", force: true);
     }
 
     private void StartAutomaticSync()
     {
+        if (_store.CloudSyncPaused) return;
         if (_autoSyncTimerCts is not null)
             return;
 
         _autoSyncTimerCts = new CancellationTokenSource();
         _ = RunAutomaticSyncLoopAsync(_autoSyncTimerCts.Token);
+        _ = new TaliRealtimeListener(_authSession).RunAsync(_store.Data.Config,
+            () => { QueueAutomaticSync("cambio en la nube", force: true); return Task.CompletedTask; }, _autoSyncTimerCts.Token);
     }
 
     private void QueueAutomaticSync(string reason, bool force = false)
     {
-        _ = Task.Run(() => RunAutomaticSyncAsync(reason, force, CancellationToken.None));
+        if (_store.CloudSyncPaused) return;
+        if (_autoSyncTimerCts is { } timer)
+            _ = MainThread.InvokeOnMainThreadAsync(() => RunAutomaticSyncAsync(reason, force, timer.Token));
     }
 
     private async Task RunAutomaticSyncLoopAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(AutoSyncIntervalMinutes));
-        while (await timer.WaitForNextTickAsync(cancellationToken))
+        try
         {
-            await RunAutomaticSyncAsync("programada", force: false, cancellationToken);
+            using var timer = new PeriodicTimer(AutoSyncInterval);
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+                await MainThread.InvokeOnMainThreadAsync(() => RunAutomaticSyncAsync("programada", force: false, cancellationToken));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
 
     private async Task RunAutomaticSyncAsync(string reason, bool force, CancellationToken cancellationToken)
     {
-        if (!_loaded || !_store.CloudSyncConfigured)
+        if (!_loaded || !_store.CloudSyncConfigured || _store.CloudSyncPaused || _workflowBusy || _listFilterFocused || _listFilterDirty)
             return;
 
         var sessionState = await _authSession.GetSessionStateAsync();
@@ -1331,6 +1358,8 @@ namespace Tali.Mobile;
         try
         {
             _lastAutoSyncAttemptUtc = now;
+            if (_authSession.AccessRole is "owner" or "admin" or "operator" && _store.GenerateRecurringExpenses(DateTime.Today) > 0)
+                await _store.SaveAsync();
             var result = await _sync.SyncSolicitudesAsync(_store, cancellationToken);
             _lastAutoSyncMessage = CustomerMessages.SyncResult(result);
 
@@ -1345,7 +1374,7 @@ namespace Tali.Mobile;
         catch (Exception error)
         {
             _lastAutoSyncMessage = CustomerMessages.Error(error);
-            if (_view == "Configuración")
+            if (_view == "Config.")
                 await MainThread.InvokeOnMainThreadAsync(async () => await RefreshContentAsync());
         }
         finally
@@ -1379,6 +1408,9 @@ namespace Tali.Mobile;
         try
         {
             await _authSession.SignInAsync(Data.Config, values["email"].Trim(), values["password"], CancellationToken.None);
+            await _store.ActivateAuthenticatedSyncAsync(_authSession);
+            StartAutomaticSync();
+            QueueAutomaticSync("inicio de sesión", force: true);
             await RefreshCloudSessionStateAsync();
             await RefreshContentAsync();
             await ShowTaliAlertAsync("Sesión activa", "Tu sesión está activa. Ya puedes actualizar la información de tu negocio.", "OK");
@@ -1416,6 +1448,12 @@ namespace Tali.Mobile;
 
     private async Task SyncCloudNowAsync()
     {
+        if (_workflowBusy) return;
+        if (_store.CloudSyncPaused)
+        {
+            await ShowTaliAlertAsync("Sincronización en pausa", "Revisa los datos locales y la nube desde el modo de migración antes de activar.", "OK");
+            return;
+        }
         if (!Data.Config.SupabaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
             string.IsNullOrWhiteSpace(Data.Config.SupabaseAnonKey) ||
             !Guid.TryParse(Data.Config.NegocioSyncId, out _))
@@ -1431,6 +1469,7 @@ namespace Tali.Mobile;
             return;
         }
 
+        if (!await _autoSyncLock.WaitAsync(0)) return;
         try
         {
             var result = await _sync.SyncSolicitudesAsync(_store);
@@ -1441,6 +1480,7 @@ namespace Tali.Mobile;
         {
             await ShowTaliAlertAsync("No fue posible sincronizar", CustomerMessages.Error(error), "OK");
         }
+        finally { _autoSyncLock.Release(); }
     }
     private async Task EditConfigAsync()
     {
@@ -1473,7 +1513,6 @@ namespace Tali.Mobile;
         {
             await SetQuickMenuAsync(false);
             await _store.SaveAsync();
-            QueueAutomaticSync("cambios locales", force: true);
             await RefreshContentAsync();
             await ShowTaliAlertAsync("TALI", message, "OK");
         }
@@ -1485,6 +1524,7 @@ namespace Tali.Mobile;
         finally
         {
             _workflowBusy = false;
+            QueueAutomaticSync("cambios locales", force: true);
         }
     }
 
@@ -1654,6 +1694,7 @@ namespace Tali.Mobile;
         var button = new Button
         {
             Text = text,
+            IsEnabled = CanUseAction(text),
             BackgroundColor = _primary,
             TextColor = Colors.White,
             CornerRadius = 18,
@@ -1669,6 +1710,7 @@ namespace Tali.Mobile;
         var button = new Button
         {
             Text = text,
+            IsEnabled = CanUseAction(text),
             BackgroundColor = _secondary,
             TextColor = Colors.White,
             CornerRadius = 18,
@@ -1683,6 +1725,7 @@ namespace Tali.Mobile;
         var button = new Button
         {
             Text = text,
+            IsEnabled = CanUseAction(text),
             BackgroundColor = Colors.Transparent,
             BorderColor = _primary,
             BorderWidth = 1,
@@ -1702,6 +1745,7 @@ namespace Tali.Mobile;
             var button = new Button
             {
                 Text = action.Label,
+                IsEnabled = CanUseAction(action.Label),
                 BackgroundColor = _soft,
                 TextColor = _primary,
                 CornerRadius = 16,

@@ -1,5 +1,11 @@
 # TALI cloud sync production setup
 
+Release 1.17 enables automatic authenticated synchronization and Supabase Realtime notifications. `realtime-sync.sql` was applied and its 13 publication tables verified in the independent test project and production, without changing records or RLS. See [Release 1.17](../mobile-release-1.17-auto-sync.md). This supersedes the manual device activation workflow of releases 1.13–1.16.
+
+Latest security work: [UUID memberships, roles and in-app user administration](../user-security.md). `user-access.sql` supersedes email-based authorization after explicit administrator provisioning. It was tested in the independent project and subsequently deployed to production for the two explicitly authorized accounts. See [Release 1.15](../mobile-release-1.15-security.md) for verification and remaining phone/login steps; do not rerun the initial production bootstrap blindly.
+
+Current local hardening and sandbox work is tracked in [phase 2](../phase-2-sync-validation.md) and [phase 3](../phase-3-web-payments.md). Follow the staged migration order there; the new SQL has not been runtime-verified against a test server. Public checkout is not production-enabled.
+
 This folder contains the Supabase/Postgres schema and RLS policy template for TALI.
 The mobile app remains local-first: it keeps using SQLite and can run without internet, but private cloud sync now requires a signed-in Supabase Auth session.
 

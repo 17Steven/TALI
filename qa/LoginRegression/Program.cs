@@ -108,6 +108,8 @@ var requests = new List<string>();
 using var http = new HttpClient(new Handler(async (request, token) =>
 {
     requests.Add(request.RequestUri!.PathAndQuery);
+    if (request.RequestUri.AbsolutePath == "/rest/v1/rpc/tali_current_access")
+        return new(HttpStatusCode.OK) { Content = new StringContent("{\"role\":\"admin\"}") };
     Check(request.Headers.GetValues("apikey").Single() == "synthetic-publishable-key", "auth request uses publishable key");
     if (request.RequestUri.Query.Contains("password"))
     {
@@ -119,9 +121,9 @@ using var http = new HttpClient(new Handler(async (request, token) =>
 var service = new SupabaseAuthSessionService(http);
 var state = await service.SignInAsync(config, " user@example.test ", "synthetic-password");
 Check(state.IsSignedIn && state.HasRefreshToken && state.Email == "user@example.test", "successful password grant persists session");
-Check(await service.GetValidAccessTokenAsync(config) == jwt && requests.Count == 1, "valid persisted session avoids unnecessary refresh");
+Check(await service.GetValidAccessTokenAsync(config) == jwt && requests.Count == 3 && service.AccessRole == "admin", "valid persisted session avoids token refresh but revalidates membership");
 await service.RefreshSessionAsync(config);
-Check(requests.Last() == "/auth/v1/token?grant_type=refresh_token", "refresh uses expected grant endpoint");
+Check(requests[^2] == "/auth/v1/token?grant_type=refresh_token" && requests.Last() == "/rest/v1/rpc/tali_current_access", "refresh uses expected grant and revalidates membership");
 
 using var rejectedHttp = new HttpClient(new Handler((request, token) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
     { Content = new StringContent("{\"error_code\":\"invalid_credentials\",\"msg\":\"synthetic-private-detail\"}") })));
@@ -156,6 +158,21 @@ Check(Field<Label>(page, "_signInFeedback").Text.Contains("tiempo de espera") &&
     "timeout displays connection feedback and allows retry");
 Check(CustomerMessages.Error(new InvalidOperationException("email_not_confirmed")).Contains("Confirma tu correo"), "unconfirmed email has actionable message");
 await AuthDiagnosticsRegression.RunAsync(Check);
+foreach (var role in new string?[] { "admin", "operator", "viewer", null, "owner" })
+{
+    using var membershipHttp = new HttpClient(new Handler((request, token) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+    { Content = new StringContent(request.RequestUri!.AbsolutePath.Contains("tali_current_access") ? JsonSerializer.Serialize(new { role }) : sessionJson) })));
+    var memberService = new SupabaseAuthSessionService(membershipHttp);
+    var allowed = role is "admin" or "operator" or "viewer";
+    var entered = false;
+    try { entered = (await memberService.SignInAsync(config, "user@example.test", "synthetic-password")).IsSignedIn; }
+    catch (InvalidOperationException) { }
+    Check(entered == allowed && memberService.AccessRole == (allowed ? role : ""), "membership gate allows only active known roles: " + (role ?? "missing"));
+    if (!allowed) Check(!(await memberService.GetSessionStateAsync()).IsSignedIn, "denied membership clears persisted credentials");
+}
+Check(TaliConfig.IsBlockedSupabaseSecret("sb_secret_fake"), "new administrative secret key is rejected by clients");
+var servicePayload = Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"role\":\"service_role\"}")).TrimEnd('=');
+Check(TaliConfig.IsBlockedSupabaseSecret("eyJhbGciOiJIUzI1NiJ9." + servicePayload + ".signature"), "encoded service role JWT is rejected by clients");
 Console.WriteLine($"{checks} checks passed. Headless production view/state and isolated transport; Android rendering, keystore and live account login are not verified.");
 
 sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler

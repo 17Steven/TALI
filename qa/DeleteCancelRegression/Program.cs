@@ -20,10 +20,82 @@ void Check(bool condition, string name)
     checks++;
 }
 
+if (args.Contains("--finance-live"))
+{
+    await FinanceLiveRegression.RunAsync(Check, testRoot);
+    Console.WriteLine($"PASS: {checks} finance live checks."); return;
+}
+if (args.Contains("--finance-upgrade"))
+{
+    await FinanceUpgradeRegression.RunAsync(Check);
+    Console.WriteLine($"PASS: {checks} finance upgrade checks.");
+    return;
+}
+if (args.Contains("--automatic-sync"))
+{
+    await AutomaticSyncRegression.RunAsync(Check, testRoot);
+    Console.WriteLine($"PASS: {checks} automatic sync checks.");
+    return;
+}
+if (args.Contains("--financial-reports"))
+{
+    FinancialReportRegression.Run(Check);
+    Console.WriteLine($"PASS: {checks} financial report checks.");
+    return;
+}
+
+if (args.Contains("--supabase-native-db"))
+{
+#if DOMAIN_ONLY
+    throw new InvalidOperationException("Native verification requires real SQLite.");
+#else
+    await SupabaseSandboxRegression.CheckNativeAsync(Check, testRoot, args[Array.IndexOf(args, "--supabase-native-db") + 1]);
+    return;
+#endif
+}
+
+if (args.Contains("--supabase-sandbox"))
+{
+#if DOMAIN_ONLY
+    throw new InvalidOperationException("Sandbox verification requires real SQLite.");
+#else
+    await SupabaseSandboxRegression.RunAsync(Check, testRoot);
+    return;
+#endif
+}
+
 if (args.Contains("--legacy-preservation"))
 {
     await LegacyStatePreservationRegression.RunAsync(Check, testRoot);
     return;
+}
+
+if (args.Contains("--pre-migration"))
+{
+#if DOMAIN_ONLY
+    throw new InvalidOperationException("Pre-migration validation requires real SQLite; use -p:DomainOnly=false.");
+#else
+    var backupArgument = Array.IndexOf(args, "--backup");
+    var migrationBackupPath = backupArgument >= 0 ? args.ElementAtOrDefault(backupArgument + 1) : null;
+    if (backupArgument >= 0 && string.IsNullOrWhiteSpace(migrationBackupPath)) throw new ArgumentException("A backup path is required.");
+    var exportArgument = Array.IndexOf(args, "--native-export");
+    if (exportArgument >= 0)
+    {
+        var exportedPath = args.ElementAtOrDefault(exportArgument + 1);
+        if (string.IsNullOrWhiteSpace(migrationBackupPath) || string.IsNullOrWhiteSpace(exportedPath))
+            throw new ArgumentException("Native export comparison requires --backup and --native-export.");
+        PreMigrationRegression.CompareNativeExport(Check, migrationBackupPath, exportedPath);
+        Console.WriteLine($"PASS: {checks} complete native Release export comparisons; no original files changed.");
+        return;
+    }
+    var nativeArgument = Array.IndexOf(args, "--native-db");
+    var nativeDatabasePath = nativeArgument >= 0 ? args.ElementAtOrDefault(nativeArgument + 1) : null;
+    if (nativeArgument >= 0 && (string.IsNullOrWhiteSpace(nativeDatabasePath) || string.IsNullOrWhiteSpace(migrationBackupPath)))
+        throw new ArgumentException("Native comparison requires both --native-db and --backup paths.");
+    await PreMigrationRegression.RunAsync(Check, testRoot, migrationBackupPath, nativeDatabasePath);
+    Console.WriteLine($"PASS: {checks} pre-migration checks using isolated temporary SQLite.");
+    return;
+#endif
 }
 
 var store = new TaliStore();
@@ -108,6 +180,8 @@ Console.WriteLine("SKIP: actual SQLite schema upgrade (native provider blocked; 
 FileSystem.AppDataDirectory = Path.Combine(testRoot, "sync");
 var syncStore = new TaliStore();
 await syncStore.LoadAsync();
+await syncStore.ConfirmLocalDataReviewAsync();
+await syncStore.EnableCloudSyncAsync();
 var remoteProduct = new Producto { Id = 1, Nombre = "Deleted", LastSyncedAtUtc = DateTime.UtcNow.AddDays(-2) };
 syncStore.Data.Productos.Add(remoteProduct);
 syncStore.DeleteProduct(remoteProduct);
@@ -164,7 +238,11 @@ var recovery = await cloud.UploadPackagedBackupMovementsAsync(syncStore);
 Check(recovery.Success && deletedBackup.Estado == "Cancelado" && deletedBackup.LastSyncedAtUtc == previousSync, "packaged backup preserves local canceled/deleted state and pending upload");
 await PayablesRegression.RunAsync(Check, testRoot);
 await LegacyStatePreservationRegression.RunAsync(Check, testRoot);
+FinancialReportRegression.Run(Check);
 CustomerListsRegression.Run(Check);
+await BackupRoundTripRegression.RunAsync(Check, testRoot);
+await RestoreBackupRegression.RunAsync(Check, testRoot);
+await MigrationModeRegression.RunAsync(Check, testRoot);
 Console.WriteLine($"PASS: {checks} offline regression checks. Temporary test databases: {testRoot}");
 
 sealed class FakeHttp(bool supportsState, Producto product, MovimientoFinanciero movement) : HttpMessageHandler

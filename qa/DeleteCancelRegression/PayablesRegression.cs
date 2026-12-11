@@ -159,7 +159,9 @@ internal static class PayablesRegression
     private static async Task<TaliStore> NewStore(string root, string suffix)
     {
         FileSystem.AppDataDirectory = Path.Combine(root, suffix); Directory.CreateDirectory(FileSystem.AppDataDirectory);
-        var store = new TaliStore(); await store.LoadAsync(); return store;
+        var store = new TaliStore(); await store.LoadAsync();
+        await store.ConfirmLocalDataReviewAsync(); await store.EnableCloudSyncAsync();
+        return store;
     }
 }
 

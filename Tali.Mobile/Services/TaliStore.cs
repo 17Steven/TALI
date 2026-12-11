@@ -51,6 +51,7 @@ public sealed partial class TaliStore
 
     public async Task LoadAsync()
     {
+        await LoadDeviceSyncStateAsync();
         await InitializeAsync();
         var db = Database;
 
@@ -191,7 +192,7 @@ public sealed partial class TaliStore
                 Monto = x.Monto,
                 Fecha = x.Fecha,
                 PedidoId = x.PedidoId,
-                Descripcion = x.Descripcion,
+                Descripcion = x.Descripcion, ExtraJson = x.ExtraJson,
                 CuentaPorPagarId = x.CuentaPorPagarId
             })).ToList(),
             Usuarios = usuarios.Select(x => CopySync(x, new Usuario
@@ -209,6 +210,7 @@ public sealed partial class TaliStore
 
     public async Task SaveAsync()
     {
+        if (CloudSyncPaused && LocalDataReviewed) await PauseCloudSyncAsync();
         await InitializeAsync();
         EnsureMinimumData();
         EnsureSyncMetadata();
@@ -342,7 +344,7 @@ public sealed partial class TaliStore
                 Monto = x.Monto,
                 Fecha = x.Fecha,
                 PedidoId = x.PedidoId,
-                Descripcion = x.Descripcion,
+                Descripcion = x.Descripcion, ExtraJson = x.ExtraJson,
                 CuentaPorPagarId = x.CuentaPorPagarId
             })));
             connection.InsertAll(Data.Usuarios.Select(x => CopySync(x, new UsuarioEntity
@@ -366,6 +368,7 @@ public sealed partial class TaliStore
 
     public async Task ResetAllDataAsync()
     {
+        await PauseCloudSyncAsync();
         Data = CreateInitialState();
         await SaveAsync();
     }
@@ -590,6 +593,9 @@ public sealed partial class TaliStore
     private async Task EnsureSchemaColumnsAsync()
     {
         await EnsureColumnAsync("movimientos", nameof(MovimientoEntity.CuentaPorPagarId), "integer null");
+        await EnsureColumnAsync("movimientos", "ExtraJson", "varchar not null default ''");
+        await EnsureColumnAsync("proveedores", "ExtraJson", "varchar not null default ''");
+        await EnsureColumnAsync("cuentas_por_pagar", "ExtraJson", "varchar not null default ''");
         await EnsureColumnAsync("movimientos", nameof(MovimientoEntity.Estado), "varchar not null default 'Activo'");
         await EnsureColumnAsync("productos", nameof(ProductoEntity.PrecioMayorista), "decimal not null default 0");
         await EnsureColumnAsync("presupuestos", nameof(PresupuestoEntity.TipoVenta), "varchar not null default ''Detal''");
@@ -882,6 +888,8 @@ public sealed partial class TaliStore
     [Table("movimientos")]
     private sealed class MovimientoEntity : SyncTrackedEntity
     {
+    public string ExtraJson { get; set; } = "";
+
         public int? CuentaPorPagarId { get; set; }
         public string Estado { get; set; } = "Activo";
         [PrimaryKey] public int Id { get; set; }

@@ -4,7 +4,8 @@
 
 grant usage on schema public to anon;
 
-grant select on productos to anon;
+revoke all on productos from anon;
+grant select (id, negocio_id, nombre, categoria, precio_sugerido, precio_mayorista, foto_url, activo, deleted_at) on productos to anon;
 grant insert on solicitudes_pedido to anon;
 grant insert on solicitud_pedido_items to anon;
 
@@ -43,6 +44,6 @@ on solicitud_pedido_items
 for insert
 to anon
 with check (
-  negocio_id = '123966e7-dfb6-471e-9f75-308d5bdae073'::uuid
-  and deleted_at is null
+  public.tali_public_request_item_allowed(negocio_id, solicitud_pedido_id, producto_id)
+  and deleted_at is null and cantidad between 1 and 99 and precio_unitario >= 0
 );

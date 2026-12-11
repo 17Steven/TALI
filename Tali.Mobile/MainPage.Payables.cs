@@ -22,6 +22,8 @@ public sealed partial class MainPage
         root.Add(Actions(("+ Nueva cuenta", async () => await PayableWorkflowAsync(() => EditPayableAsync(null))),
             ("Proveedores", async () => await RefreshContentAsync("Proveedores", resetScroll: true))));
         root.Add(PayablesList());
+        root.Insert(3, Actions(("Tarjetas de crédito", async () => await RefreshContentAsync("Tarjetas", resetScroll: true)),
+            ("Gastos recurrentes", async () => await RefreshContentAsync("Gastos recurrentes", resetScroll: true))));
         return root;
     }
 
@@ -58,6 +60,8 @@ public sealed partial class MainPage
         root.Add(P($"Documento {account.Fecha:dd/MM/yyyy} · Vencimiento {account.FechaVencimiento:dd/MM/yyyy}"));
         root.Add(P($"Total {PayableMoney(account.Total)} · Pagado {PayableMoney(_store.PayablePaid(account))} · Saldo {PayableMoney(_store.PayableBalance(account))}"));
         if (!string.IsNullOrWhiteSpace(account.Notas)) root.Add(P(account.Notas));
+        var finance = FinanceDetails.Read(account.ExtraJson);
+        if (finance.Kind == "Installment") root.Add(P($"Cuota {finance.Installment}/{finance.Installments} · Capital {PayableMoney(finance.Principal)} · Intereses/cargos {PayableMoney(finance.Interest)}. Proyección; verifica tu extracto."));
         if (account.Estado != "Cancelada" && _store.PayableBalance(account) > 0)
             root.Add(PrimaryButton("Registrar pago", async () => await PayableWorkflowAsync(() => PayPayableAsync(account))));
         root.Add(Actions(("Editar", async () => await PayableWorkflowAsync(() => EditPayableAsync(account))),

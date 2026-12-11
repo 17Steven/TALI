@@ -1,5 +1,7 @@
 # Phase 1 scope: shared database foundation
 
+> Historical scope of the original database phase, not the current implementation or the new development phase 1. Current private sync and restricted public intake are described in [README](README.md) and [phase-2-sync](phase-2-sync.md). Current development phases are tracked in [project status](../project-status.md).
+
 ## Goal
 
 Phase 1 prepares TALI for a future customer web ordering channel and a mobile management app that share the same Supabase/Postgres database.

@@ -55,6 +55,8 @@ Check(!production.IsDemo, "Production service remains distinct");
 await Reject(() => production.SubmitOrderAsync(new(), cart.Items), "Production rejects demo IDs before network");
 Check(handler.Calls == 0, "No HTTP requests in isolation checks");
 
+await ProductionIntakeChecks.RunAsync(Check);
+
 Console.WriteLine($"{passed} checks passed; no network requests performed.");
 
 sealed class RejectNetworkHandler : HttpMessageHandler

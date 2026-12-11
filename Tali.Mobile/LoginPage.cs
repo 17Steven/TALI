@@ -17,9 +17,7 @@ public sealed class LoginPage : ContentPage
     private readonly Color _primary = Color.FromArgb("#003C72");
     private readonly Color _text = Color.FromArgb("#15344F");
     private readonly Color _muted = Color.FromArgb("#526B82");
-    private readonly Color _border = Color.FromArgb("#D7E7F3");
-    private readonly Color _surface = Colors.White;
-    private readonly Color _page = Color.FromArgb("#F2F8FD");
+    private readonly Color _page = Color.FromArgb("#FAFAF6");
     private bool _loaded;
     private bool _busy;
     private Button? _signInButton;
@@ -83,54 +81,35 @@ public sealed class LoginPage : ContentPage
 
     private void Render()
     {
-        var email = TextEntry(_sessionState.Email, "usuario@tali.com", Keyboard.Email);
-        var password = TextEntry("", "Contraseña", Keyboard.Text, isPassword: true);
+        var email = TextEntry(_sessionState.Email, "nombre@correo.com", Keyboard.Email);
+        var password = TextEntry("", "Tu contraseña", Keyboard.Text, isPassword: true);
+        SemanticProperties.SetDescription(email, "Correo electrónico");
+        SemanticProperties.SetDescription(password, "Contraseña");
+        email.ReturnType = ReturnType.Next;
+        email.Completed += (_, _) => password.Focus();
+        password.ReturnType = ReturnType.Go;
+        password.Completed += async (_, _) => await SignInAsync(email.Text, password.Text);
 
-        var logo = new Image
-        {
-            Source = "tali_loader_logo.png",
-            Aspect = Aspect.AspectFit,
-            HeightRequest = 92,
-            MaximumWidthRequest = 236,
-            HorizontalOptions = LayoutOptions.Center,
-            Margin = new Thickness(0, 0, 0, 0)
-        };
-        SemanticProperties.SetDescription(logo, "Logo original de TALI");
+        var header = new Grid { HeightRequest = 240, IsClippedToBounds = true };
+        header.Add(new Image { Source = "tali_login_yarn.png", Aspect = Aspect.AspectFill, InputTransparent = true });
+        var logo = new Image { Source = "tali_loader_logo.png", Aspect = Aspect.AspectFit,
+            WidthRequest = 156, HeightRequest = 86, HorizontalOptions = LayoutOptions.Start,
+            VerticalOptions = LayoutOptions.Start, Margin = new Thickness(24, 24, 0, 0) };
+        SemanticProperties.SetDescription(logo, "TALI Sky Design");
+        header.Add(logo);
 
-        var form = new VerticalStackLayout
-        {
-            Spacing = 10,
-            Children =
-            {
-                logo,
-                Badge("✦", "TALI privado"),
-                new Label
-                {
-                    Text = "Entrá a TALI",
-                    TextColor = _primary,
-                    FontSize = 28,
-                    FontAttributes = FontAttributes.Bold,
-                    HorizontalTextAlignment = TextAlignment.Center,
-                    LineBreakMode = LineBreakMode.WordWrap,
-                    LineHeight = 0.95,
-                    Margin = new Thickness(0, 2, 0, 0)
-                },
-                new Label
-                {
-                    Text = "Gestioná pedidos, ventas y movimientos con sincronización segura en la nube.",
-                    TextColor = _muted,
-                    FontSize = 13,
-                    HorizontalTextAlignment = TextAlignment.Center,
-                    LineHeight = 1.1,
-                    Margin = new Thickness(8, 0, 8, 8)
-                }
-            }
-        };
-
-        form.Add(SectionTitle("Acceso a tu negocio"));
-        form.Add(FieldContainer("✉", email));
-        form.Add(FieldContainer("▣", password, "◉"));
-        _signInButton = PrimaryButton("Entrar a TALI  →", () => SignInAsync(email.Text, password.Text));
+        var form = new VerticalStackLayout { Spacing = 8, Padding = new Thickness(24, 0, 24, 24) };
+        form.Add(new Label { Text = "Bienvenido a TALI", TextColor = _primary, FontSize = 28,
+            FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.WordWrap });
+        form.Add(new Label { Text = "Tu negocio, siempre contigo.", TextColor = _muted, FontSize = 16,
+            Margin = new Thickness(0, 0, 0, 16) });
+        form.Add(SectionTitle("Correo electrónico"));
+        form.Add(FieldContainer("\uf0e0", email));
+        var passwordLabel = SectionTitle("Contraseña");
+        passwordLabel.Margin = new Thickness(0, 10, 0, 0);
+        form.Add(passwordLabel);
+        form.Add(FieldContainer("\uf023", password, "\uf06e"));
+        _signInButton = PrimaryButton("Iniciar sesión  →", () => SignInAsync(email.Text, password.Text));
         _signInProgress = new ActivityIndicator
         {
             Color = _primary,
@@ -182,61 +161,26 @@ public sealed class LoginPage : ContentPage
         };
         _helpButton = new Button
         {
-            Text = "Ayuda para ingresar",
+            Text = "¿Necesitas ayuda para ingresar?",
             BackgroundColor = Colors.Transparent,
             TextColor = _muted,
-            FontSize = 12,
-            MinimumHeightRequest = 44
+            FontSize = 14,
+            MinimumHeightRequest = 48
         };
         _helpButton.Clicked += (_, _) => ToggleHelp();
+        if (_sessionState.HasRefreshToken) form.Add(BiometricOption());
         form.Add(_helpButton);
         form.Add(_supportPanel);
-        if (_sessionState.HasRefreshToken)
-            form.Add(BiometricOption());
-        form.Add(TrustStrip());
-
-        Content = new Grid
-        {
-            BackgroundColor = _page,
-            Children =
-            {
-                new GraphicsView
-                {
-                    Drawable = new LoginBackgroundDrawable(),
-                    InputTransparent = true
-                },
-                new ScrollView
-                {
-                    Padding = new Thickness(22, 44, 22, 88),
-                    Content = new Grid
-                    {
-                        Children =
-                        {
-                        new Border
-                        {
-                            BackgroundColor = Color.FromArgb("#FCFEFF"),
-                            Stroke = Color.FromArgb("#DCEAF4"),
-                            StrokeThickness = 1,
-                            StrokeShape = new RoundRectangle { CornerRadius = 34 },
-                            Padding = new Thickness(24, 22, 24, 20),
-                            MaximumWidthRequest = 560,
-                            HorizontalOptions = LayoutOptions.Center,
-                            VerticalOptions = LayoutOptions.Center,
-                            Content = form,
-                            Shadow = new Shadow
-                            {
-                                Brush = new SolidColorBrush(Color.FromArgb("#275D85")),
-                                Offset = new Point(0, 12),
-                                Radius = 34,
-                                Opacity = 0.14f
-                            }
-                        }
-                        }
-                    }
-                },
-                BottomDetails()
-            }
-        };
+        form.Add(new HorizontalStackLayout { Spacing = 8, HorizontalOptions = LayoutOptions.Center,
+            Margin = new Thickness(0, 8, 0, 0), Children = {
+                LoginIcon("\uf023", 14),
+                new Label { Text = "Acceso privado a tu negocio", TextColor = _muted, FontSize = 12, VerticalTextAlignment = TextAlignment.Center }
+            } });
+        var content = new VerticalStackLayout { Spacing = 0, MaximumWidthRequest = 520,
+            HorizontalOptions = LayoutOptions.Fill, Children = { header, form } };
+        Content = new Grid { BackgroundColor = _page, Children = {
+            new ScrollView { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Never }
+        } };
     }
     private async Task UnlockWithBiometricsAsync()
     {
@@ -339,7 +283,7 @@ public sealed class LoginPage : ContentPage
     {
         if (_supportPanel is null || _helpButton is null) return;
         _supportPanel.IsVisible = !_supportPanel.IsVisible;
-        _helpButton.Text = _supportPanel.IsVisible ? "Ocultar ayuda" : "Ayuda para ingresar";
+        _helpButton.Text = _supportPanel.IsVisible ? "Ocultar ayuda" : "¿Necesitas ayuda para ingresar?";
     }
 
     private void ShowAuthDiagnostic(AuthDiagnostic diagnostic)
@@ -376,7 +320,7 @@ public sealed class LoginPage : ContentPage
         if (_signInButton is not null)
         {
             _signInButton.IsEnabled = !busy;
-            _signInButton.Text = busy ? "Iniciando sesión…" : "Entrar a TALI  →";
+            _signInButton.Text = busy ? "Iniciando sesión…" : "Iniciar sesión  →";
         }
         if (_signInProgress is not null)
         {
@@ -429,24 +373,6 @@ public sealed class LoginPage : ContentPage
     private Task ShowTaliAlertAsync(string title, string message, string cancel)
         => CustomerMessages.BusinessDialog(message, content => TaliAlertDialog.ShowAsync(this, title, content, cancel, TaliAlertTone.Warning));
 
-    private Border Badge(string icon, string text) => new()
-    {
-        BackgroundColor = Color.FromArgb("#E6F1F9"),
-        Stroke = Colors.Transparent,
-        StrokeShape = new RoundRectangle { CornerRadius = 999 },
-        Padding = new Thickness(12, 6),
-        HorizontalOptions = LayoutOptions.Center,
-        Content = new HorizontalStackLayout
-        {
-            Spacing = 8,
-            Children =
-            {
-                new Label { Text = icon, TextColor = _primary, FontSize = 15, VerticalTextAlignment = TextAlignment.Center },
-                new Label { Text = text, TextColor = _primary, FontSize = 14, FontAttributes = FontAttributes.Bold, VerticalTextAlignment = TextAlignment.Center }
-            }
-        }
-    };
-
     private Label SectionTitle(string text) => new()
     {
         Text = text,
@@ -456,14 +382,6 @@ public sealed class LoginPage : ContentPage
         Margin = new Thickness(0, 2, 0, 0)
     };
 
-    private Label Helper(string text) => new()
-    {
-        Text = text,
-        TextColor = _muted,
-        FontSize = 12,
-        LineHeight = 1.15
-    };
-
     private Entry TextEntry(string initialValue, string placeholder, Keyboard keyboard, bool isPassword = false) => new()
     {
         Text = initialValue,
@@ -471,9 +389,9 @@ public sealed class LoginPage : ContentPage
         Keyboard = keyboard,
         IsPassword = isPassword,
         TextColor = _text,
-        PlaceholderColor = Color.FromArgb("#9AAEC0"),
+        PlaceholderColor = _muted,
         BackgroundColor = Colors.Transparent,
-        HeightRequest = 50,
+        MinimumHeightRequest = 56,
         FontSize = 16
     };
 
@@ -485,36 +403,28 @@ public sealed class LoginPage : ContentPage
             {
                 new ColumnDefinition(36),
                 new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(trailingIcon is null ? 0 : 34)
+                new ColumnDefinition(trailingIcon is null ? 0 : 48)
             }
         };
 
-        layout.Add(new Label
-        {
-            Text = icon,
-            TextColor = _text,
-            FontSize = 22,
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center
-        }, 0, 0);
+        layout.Add(LoginIcon(icon, 20), 0, 0);
         layout.Add(entry, 1, 0);
-
         if (trailingIcon is not null)
         {
-            layout.Add(new Label
-            {
-                Text = trailingIcon,
-                TextColor = _text,
-                FontSize = 20,
-                HorizontalTextAlignment = TextAlignment.Center,
-                VerticalTextAlignment = TextAlignment.Center
-            }, 2, 0);
+            var reveal = new ImageButton { Source = Glyph(trailingIcon, 22), BackgroundColor = Colors.Transparent,
+                WidthRequest = 48, MinimumHeightRequest = 48, Padding = 12 };
+            SemanticProperties.SetDescription(reveal, "Mostrar contraseña");
+            reveal.Clicked += (_, _) => {
+                entry.IsPassword = !entry.IsPassword;
+                reveal.Source = Glyph(entry.IsPassword ? "\uf06e" : "\uf070", 22);
+                SemanticProperties.SetDescription(reveal, entry.IsPassword ? "Mostrar contraseña" : "Ocultar contraseña");
+            };
+            layout.Add(reveal, 2, 0);
         }
-
         return new Border
         {
-            BackgroundColor = Color.FromArgb("#F8FCFF"),
-            Stroke = _border,
+            BackgroundColor = Color.FromArgb("#E4EFF8"),
+            Stroke = _primary,
             StrokeThickness = 1,
             StrokeShape = new RoundRectangle { CornerRadius = 16 },
             Padding = new Thickness(12, 2),
@@ -532,228 +442,29 @@ public sealed class LoginPage : ContentPage
             FontAttributes = FontAttributes.Bold,
             FontSize = 16,
             CornerRadius = 16,
-            HeightRequest = 50,
+            MinimumHeightRequest = 56,
             Margin = new Thickness(0, 12, 0, 0),
-            Shadow = new Shadow
-            {
-                Brush = new SolidColorBrush(_primary),
-                Offset = new Point(0, 8),
-                Radius = 18,
-                Opacity = 0.20f
-            }
+
         };
         button.Clicked += async (_, _) => await action();
         return button;
     }
 
 
+    private ImageSource Glyph(string glyph, double size) => new FontImageSource {
+        Glyph = glyph, FontFamily = "FontAwesomeSolid", Size = size, Color = _primary };
+
+    private Image LoginIcon(string glyph, double size) => new() { Source = Glyph(glyph, size),
+        WidthRequest = size + 2, HeightRequest = size + 2, VerticalOptions = LayoutOptions.Center };
+
     private View BiometricOption()
     {
-        var option = new Border
-        {
-            BackgroundColor = Color.FromArgb("#F6FAFD"),
-            Stroke = Color.FromArgb("#DCEAF4"),
-            StrokeThickness = 1,
-            StrokeShape = new RoundRectangle { CornerRadius = 999 },
-            Padding = new Thickness(12, 6),
-            Margin = new Thickness(0, 2, 0, 0),
-            HorizontalOptions = LayoutOptions.Center,
-            Content = new HorizontalStackLayout
-            {
-                Spacing = 7,
-                Children =
-                {
-                    new Label { Text = "◎", TextColor = Color.FromArgb("#24649A"), FontSize = 14, VerticalTextAlignment = TextAlignment.Center },
-                    new Label { Text = "Usar biometría", TextColor = Color.FromArgb("#24649A"), FontSize = 12, FontAttributes = FontAttributes.Bold, VerticalTextAlignment = TextAlignment.Center }
-                }
-            }
-        };
-        SemanticProperties.SetDescription(option, "Iniciar sesión con biometría");
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += async (_, _) => await UnlockWithBiometricsAsync();
-        option.GestureRecognizers.Add(tap);
-        return option;
-    }
-    private View TrustStrip()
-    {
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star)
-            },
-            ColumnSpacing = 14,
-            Margin = new Thickness(12, 10, 12, 0)
-        };
-
-        grid.Add(TrustItem("▱", "Privado", "Sin guardar clave", Color.FromArgb("#0F6EE8")), 0, 0);
-        grid.Add(TrustItem("▣", "Seguro", "Tu cuenta protegida", Color.FromArgb("#16A05D")), 1, 0);
-        return grid;
-    }
-
-    private Border TrustItem(string icon, string title, string detail, Color iconColor) => new()
-    {
-        BackgroundColor = title == "Seguro" ? Color.FromArgb("#EDF8F1") : Color.FromArgb("#EEF6FF"),
-        Stroke = Colors.Transparent,
-        StrokeShape = new RoundRectangle { CornerRadius = 14 },
-        Padding = new Thickness(12, 10),
-        Content = new HorizontalStackLayout
-        {
-            Spacing = 10,
-            HorizontalOptions = LayoutOptions.Center,
-            Children =
-            {
-                new Label { Text = icon, TextColor = iconColor, FontSize = 22, VerticalTextAlignment = TextAlignment.Center },
-                new VerticalStackLayout
-                {
-                    Spacing = 0,
-                    Children =
-                    {
-                        new Label { Text = title, TextColor = _text, FontSize = 14, FontAttributes = FontAttributes.Bold },
-                        new Label { Text = detail, TextColor = _muted, FontSize = 12 }
-                    }
-                }
-            }
-        }
-    };
-
-    private View BottomDetails()
-    {
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star)
-            },
-            ColumnSpacing = 8,
-            Padding = new Thickness(54, 0, 54, 18),
-            VerticalOptions = LayoutOptions.End,
-            InputTransparent = true
-        };
-
-        grid.Add(BottomItem("◎", "MÁS\nCREATIVIDAD"), 0, 0);
-        grid.Add(BottomItem("⌁", "MÁS\nPROYECTOS"), 1, 0);
-        grid.Add(BottomItem("♡", "UNA COMUNIDAD\nREAL"), 2, 0);
-        return grid;
-    }
-
-    private VerticalStackLayout BottomItem(string icon, string text) => new()
-    {
-        Spacing = 4,
-        HorizontalOptions = LayoutOptions.Center,
-        Children =
-        {
-            new Label { Text = icon, TextColor = Color.FromArgb("#5D86A8"), FontSize = 18, HorizontalTextAlignment = TextAlignment.Center },
-            new Label { Text = text, TextColor = Color.FromArgb("#526B82"), FontSize = 9, CharacterSpacing = 1.6, HorizontalTextAlignment = TextAlignment.Center, LineHeight = 1.05 }
-        }
-    };
-
-    private sealed class LoginBackgroundDrawable : IDrawable
-    {
-        public void Draw(ICanvas canvas, RectF dirtyRect)
-        {
-            canvas.SaveState();
-            canvas.FillColor = Color.FromArgb("#EAF5FC");
-            canvas.FillRectangle(dirtyRect);
-
-            DrawCircle(canvas, -72, 120, 310, "#D3EAF8", 0.72f);
-            DrawCircle(canvas, 300, 132, 125, "#BFE7D0", 0.55f);
-            DrawCircle(canvas, dirtyRect.Width - 84, 360, 260, "#C8E5F7", 0.58f);
-            DrawCircle(canvas, -58, dirtyRect.Height - 315, 255, "#BFE7D0", 0.48f);
-            DrawCircle(canvas, 0, dirtyRect.Height - 135, 110, "#D3EAF8", 0.52f);
-
-            DrawDecorativeText(canvas, 56, 98, "CREA\nTEJE\nEMPRENDE", 13, "#5D86A8", 0.60f, false);
-            DrawDecorativeText(canvas, dirtyRect.Width - 178, 82, "Pequeños\nhilos, grandes\nhistorias", 18, "#5D86A8", 0.68f, true);
-            DrawHeart(canvas, dirtyRect.Width - 90, 198, 18, "#5D86A8", 0.65f);
-            DrawHeart(canvas, 68, 196, 12, "#5D86A8", 0.60f);
-
-            DrawYarnBall(canvas, dirtyRect.Width - 122, dirtyRect.Height - 150, 94, "#C9E5F8", "#76A9CC", 0.86f);
-            DrawYarnBall(canvas, dirtyRect.Width - 34, dirtyRect.Height - 110, 112, "#D5F0DF", "#78B990", 0.78f);
-            DrawYarnBall(canvas, dirtyRect.Width - 182, dirtyRect.Height - 18, 136, "#BFDFF5", "#6EA2C8", 0.82f);
-            DrawYarnBall(canvas, dirtyRect.Width - 306, dirtyRect.Height + 2, 98, "#D8F0E1", "#82BE99", 0.72f);
-            DrawTag(canvas, dirtyRect.Width - 82, dirtyRect.Height - 156);
-            canvas.RestoreState();
-        }
-
-        private static void DrawCircle(ICanvas canvas, float x, float y, float size, string color, float alpha)
-        {
-            canvas.Alpha = alpha;
-            canvas.FillColor = Color.FromArgb(color);
-            canvas.FillEllipse(x, y, size, size);
-            canvas.Alpha = 1;
-        }
-
-        private static void DrawDecorativeText(ICanvas canvas, float x, float y, string text, float size, string color, float alpha, bool italic)
-        {
-            canvas.Alpha = alpha;
-            canvas.FontColor = Color.FromArgb(color);
-            canvas.FontSize = size;
-            canvas.Font = Microsoft.Maui.Graphics.Font.Default;
-            canvas.DrawString(text, x, y, 180, 92, HorizontalAlignment.Left, VerticalAlignment.Top);
-            canvas.Alpha = 1;
-        }
-
-        private static void DrawHeart(ICanvas canvas, float x, float y, float size, string color, float alpha)
-        {
-            canvas.Alpha = alpha;
-            canvas.StrokeColor = Color.FromArgb(color);
-            canvas.StrokeSize = 1.7f;
-            var path = new PathF();
-            path.MoveTo(x + size / 2, y + size);
-            path.CurveTo(x - size * 0.2f, y + size * 0.35f, x + size * 0.1f, y - size * 0.1f, x + size / 2, y + size * 0.28f);
-            path.CurveTo(x + size * 0.9f, y - size * 0.1f, x + size * 1.2f, y + size * 0.35f, x + size / 2, y + size);
-            canvas.DrawPath(path);
-            canvas.Alpha = 1;
-        }
-
-        private static void DrawYarnBall(ICanvas canvas, float cx, float cy, float r, string fill, string line, float alpha)
-        {
-            canvas.Alpha = alpha;
-            canvas.FillColor = Color.FromArgb(fill);
-            canvas.FillEllipse(cx - r, cy - r, r * 2, r * 2);
-            canvas.StrokeColor = Color.FromArgb(line);
-            canvas.StrokeSize = 2.3f;
-            canvas.DrawEllipse(cx - r, cy - r, r * 2, r * 2);
-
-            for (var i = -5; i <= 5; i++)
-            {
-                var y = cy + i * (r / 6f);
-                var path = new PathF();
-                path.MoveTo(cx - r + 14, y);
-                path.CurveTo(cx - r / 2, y - 22, cx + r / 2, y + 22, cx + r - 14, y);
-                canvas.DrawPath(path);
-            }
-
-            for (var i = -3; i <= 3; i++)
-            {
-                var x = cx + i * (r / 5f);
-                var path = new PathF();
-                path.MoveTo(x, cy - r + 14);
-                path.CurveTo(x - 25, cy - r / 3, x + 25, cy + r / 3, x, cy + r - 14);
-                canvas.DrawPath(path);
-            }
-
-            canvas.Alpha = 1;
-        }
-
-        private static void DrawTag(ICanvas canvas, float x, float y)
-        {
-            canvas.Alpha = 0.86f;
-            canvas.FillColor = Color.FromArgb("#F4F0E8");
-            canvas.FillRoundedRectangle(x, y, 70, 112, 8);
-            canvas.StrokeColor = Color.FromArgb("#B5AFA4");
-            canvas.StrokeSize = 1;
-            canvas.DrawRoundedRectangle(x, y, 70, 112, 8);
-            canvas.FillColor = Color.FromArgb("#6E7A82");
-            canvas.FillEllipse(x + 32, y + 10, 5, 5);
-            canvas.FontColor = Color.FromArgb("#526B82");
-            canvas.FontSize = 12;
-            canvas.Font = Microsoft.Maui.Graphics.Font.Default;
-            canvas.DrawString("Ideas\ntejen\nfuturo", x + 10, y + 34, 58, 64, HorizontalAlignment.Center, VerticalAlignment.Top);
-            canvas.Alpha = 1;
-        }
+        var button = new Button { Text = "Usar biometría", ImageSource = Glyph("\uf577", 26),
+            ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 12),
+            BackgroundColor = Colors.Transparent, TextColor = _primary, FontSize = 16,
+            MinimumHeightRequest = 56, Margin = new Thickness(0, 6, 0, 0) };
+        SemanticProperties.SetDescription(button, "Iniciar sesión con biometría");
+        button.Clicked += async (_, _) => await UnlockWithBiometricsAsync();
+        return button;
     }
 }

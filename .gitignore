@@ -14,6 +14,11 @@
 qa/**/*.xml
 # Raw frames came from the user's desktop recording and stay local.
 qa/video-reference/
+# Isolated migration emulator disks and local Android configuration.
+/artifacts/migration-avd-20261209/
+/artifacts/migration-android-home-20261209/
+/artifacts/migration-review-avd-20261209/
+/artifacts/migration-review-android-home-20261209/
 
 # Local application databases and backups
 *.db
@@ -27,6 +32,7 @@ TALI-backup-*.json
 /.engram/
 
 # Signing secrets must never be committed
+/.signing/
 *.keystore
 *.jks
 *.pfx
@@ -40,3 +46,19 @@ Desktop.ini
 
 
 .atl/
+
+# Local deployment credentials (examples with fake values may be versioned).
+.env
+.env.*
+!.env.example
+supabase/.temp/
+
+# Local delivery artifacts, customer exports and work copies (keep on disk).
+/artifacts/
+/.sites-retire/
+/Tali.Web.blazor-work/
+*.db3
+*.db3-shm
+*.db3-wal
+tali-respaldo-*.json
+/qa/motion-audit/python-deps/
